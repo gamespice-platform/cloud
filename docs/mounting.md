@@ -55,3 +55,15 @@ A UID the host already holds outside the content root is left alone. It is an IN
 ## The prefix check
 
 `GSCloudMounter._check_prefix` simplifies both sides before comparing, because `"res://a/b/../../evil"` does begin with `"res://a/b/"`. It is a belt independent of the manifest's own validation; see [trust.md](trust.md#both-path-components-are-checked).
+
+## The first mount in a process scans `res://`
+
+The "mounted" log line's `load_ms` is one `ProjectSettings.load_resource_pack` call. Godot 4.7 walks the
+project's `res://` tree on the **first** such call in a process (about 5 microseconds per file; the pack's size, its
+hashing and its file count do not matter) and the second call takes milliseconds. A project run from a source
+checkout with a large tree under `res://` pays it: GameSpice Server Deploy's `games/` links point at whole game
+repositories (630,000 files), and its first mount took 1.9 s on a quiet box and 14 to 17 s on a busy one. `.gdignore`
+does not help, it is read by the editor scan and not by this walk. An exported build has a pack for `res://` and
+no tree, and its mounts log `load_ms` of 10 to 15. Measure a slow first mount by timing a bare
+`load_resource_pack` in a scene of the same project before looking at the mounter. Keep large link farms outside the
+project directory.
