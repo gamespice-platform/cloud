@@ -81,5 +81,8 @@ extends RefCounted
 #     record_pack scopes/keep), GSCloudConfig.max_pinned_games / inventory_max_packs / sweep_ephemeral_on_open. Needs GameSpice Core API 52 (GSBytes). Additive.
 # 40: content storage p2. GSCloudBackgroundJob (background/): the background download engine (token-bucket cap, pause/throttle in play, metered, yield to on-demand,
 #     stop at the scope quota), GSCloudTokenBucket, GSCloudBackgroundGate, GSCloudBackgroundQueue, GSCloudDownloader.rate_fn.
-const LEVEL := 40
+# 41: setting gs_cloud/warm/unlisted ("lazy" default, "background" = before): with a warm list the unlisted scripts are
+#     not compiled behind the cover but at first use (GSCloudSliceLoader.unlisted / load_unlisted); the class prewarm
+#     takes only listed classes; GSCloudSliceLoader.code_only, and named_class_scripts skips comments and strings. Additive.
+const LEVEL := 41
 const OLDEST := 1
