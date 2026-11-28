@@ -19,7 +19,7 @@ Most of the machinery is already here. The redesign adds a **settings layer and 
 | Bandwidth | `throttle_bytes_per_sec` (global, 0 = off) | One global throttle; no per-job cap, no pause during play |
 | Metered policy, per-device overrides | `GSCloudWorkshopDevice` (`device.json`), `workshop_metered` ask/`workshop_ask_over_bytes` | Device-only toggles for Workshop packs |
 | Clear downloads | gs-server-deploy shell, "Clear downloaded content..." (gs-server-deploy `docs/web-client.md`) | Writes a pending flag, restarts, clears before anything mounts |
-| Web persistence | gs-core `GSWeb.sync_filesystem`, `navigator.storage.persist()` on pin, `GSCloudAddonSet.persisted` | `user://` is Emscripten IDBFS; flushed after each committed object; partials live in MEMFS `/tmp` |
+| Web persistence | gs-core `GSWeb.sync_filesystem`, `navigator.storage.persist()` on pin, `GSCloudAddonSet.persisted` | `user://` is Emscripten IDBFS, fully resident in tab memory (measured, P7); flushed after each committed object; partials live in MEMFS `/tmp` |
 | Account inventory | website-city (TMC) `ClientContent`, `PUT /api/app/v1/content-inventory`, tRPC `clientContent`, `/dashboard/downloaded-content`; gs-cloud `GSCloudInventoryReport` / `GSCloudInventoryBridge` | Every device and the browser report what they hold; the site queues delete/pin/unpin/clearAll; clients apply and ack |
 | Settings framework | gs-settings `GSSettingsManager` | Declared, validated settings, scopes `DEVICE` / `ACCOUNT` / `SERVER_CLAMPED`, file and memory stores, auto-built settings panel from `GSConfig`; account store left to the host |
 | Per-app settings on TMC | website-city `AppSettingsExtra` (section + version + JSON, 409 on stale write, audit `AppSettingsEvent`) | The place for a game developer's defaults |
@@ -117,7 +117,7 @@ Sizes are stored as integer bytes. Input accepts `500MB`, `2GB`, `1.5TB` and `51
 
 `GSCloudStore` stays the only writer of objects. The redesign puts its file access behind `GSCloudStorageBackend` so the web can change without touching the rules:
 
-| Method | Native (`user://gs_cloud`) | Web today (IDBFS `user://`) | Web later (OPFS, if P7 says so) |
+| Method | Native (`user://gs_cloud`) | Web today (IDBFS `user://`) | Web later (OPFS, P7 recommends) |
 | --- | --- | --- | --- |
 | `write_partial` / `commit(hash)` | file, rename | MEMFS `/tmp` partial, copy into IDBFS, `syncfs` | OPFS `createSyncAccessHandle` in a worker |
 | `has` / `size_of` / `remove` | file ops | file ops + `syncfs` | OPFS |
@@ -125,7 +125,35 @@ Sizes are stored as integer bytes. Input accepts `500MB`, `2GB`, `1.5TB` and `51
 | `estimate()` | disk free at `cache_dir` | `navigator.storage.estimate()` | same |
 | `persist()` | no-op | `navigator.storage.persist()` | same |
 
-**Web RAM.** Emscripten's IDBFS mirrors IndexedDB into the in-memory filesystem: every byte kept in `user://` is also held in tab memory, and populated at start. A 2 GB web quota is a 2 GB tab. P7 measures this on a real browser (staging, never this box) before any OPFS work; until then the web platform default stays a fraction of the browser estimate and the dashboard shows "browser storage" with that caveat.
+**Web RAM (P7, measured 2026-11-28).** Yes: the IDBFS backend keeps every stored byte in tab memory, and a multi-GB cache is a multi-GB tab. Emscripten's IDBFS mirrors IndexedDB into the in-memory filesystem (MEMFS), populates it at start, and `force_fs_sync` only copies changes back to IndexedDB, so the resident copy is never dropped. The bytes sit in the wasm heap and MEMFS buffers, not in the JS heap: `performance.memory` stays at 25-60 MB throughout, so JS-heap gauges miss it. Use `measureUserAgentSpecificMemory` or renderer RSS.
+
+Method: PH, one Chromium (Playwright, persistent profile, headless, SwiftShader), a minimal Godot 4.7.2 web export (single-threaded, the shell's engine) that mimics the store: fetch real fc-dm-maps objects from the dev CDN, write a MEMFS partial with `FileAccess`, commit into `user://gs_cloud/objects/<aa>/<sha256>`, `force_fs_sync` per object. Staged fills of one profile, with a page reload between stages. Unique corpus 2.09 GiB (3553 objects). A first run was discarded: `HTTPRequest.download_file` writes no file on web, so the harness now takes the body from `request_completed` like the real downloader.
+
+| Stored in `user://` | Memory attributed to the page (`measureUserAgentSpecificMemory`) | Renderer RSS after fill, settled (peak) | `estimate().usage` | Fill time (this stage) | Reload to ready with that much already stored |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 28 MB JS heap | 1.5 GB (empty-page baseline, SwiftShader, noisy 1.3-1.9) | 5 MB | n/a | 4.3 s |
+| 257 MB | 332 MB | 2.0 GB (2.1) | 230 MB | 102 s | 6.8 s (at 257) |
+| 523 MB | 640 MB | 1.5 GB (2.1) | 472 MB | 61 s | 7.5 s (at 523) |
+| 1037 MB | 1233 MB | 1.9 GB (2.2) | 895 MB | 134 s | 10.3 s (at 1037) |
+| 2063 MB | 2370 MB | 3.2 GB (3.7) | 1654 MB | 237 s | not measured at 2 GB (next reload) |
+
+The page-attributed memory is about 1.15x the stored bytes at every size (the figure to trust); renderer RSS is noisy at the low end but is +1.7 GB over baseline at 2 GB. Reload to ready grows about 3 s per 500 MB because start-up reads the whole store into MEMFS. `estimate().usage` is below the stored bytes (IndexedDB compression and accounting) and never showed pressure. Quota was about 10 GB (best-effort bucket, `persisted()` false, `persist()` not granted in headless), no `QuotaExceededError`, no sync failures and no eviction up to 2 GB. A quota-override run (`Storage.overrideQuotaForOrigin`, 512 MB) was inconclusive: the override reported `usage` 0 and the fill crawled without surfacing an error before I stopped it, so eviction at the quota edge is still unmeasured. Cache that matters must be pinned with `persist()`; without it the browser may drop the whole origin's storage under pressure, not individual objects.
+
+Mounted packs cost more: the mounter builds a per-pack `.pck` into `user://gs_cloud/packs`, so a mounted pack is held twice (objects plus the built pack), in MEMFS and in IndexedDB. Budget about 2.3x the pack size for packs that are mounted, not measured here.
+
+OPFS comparison (same corpus, a dedicated worker with `createSyncAccessHandle`, 1 GB written): page-attributed memory 2 MB, renderer RSS 540-600 MB (about baseline), `usage` 1025 MB, 1074 MB in 162 s, a 120 MB random read-back in 0.7 s. Memory is flat in the stored size; reload cost does not grow with the cache.
+
+**OPFS and the Godot web export.** Availability: `navigator.storage.getDirectory()` and `createWritable` exist on the main thread; `createSyncAccessHandle` exists only in dedicated workers (`mainThreadSyncHandle` false). The shell ships a single-threaded engine (`thread_support=false`) with a threaded twin `index-mt` used only under `crossOriginIsolated` and `SharedArrayBuffer`. `Atomics.wait` throws on the main thread, so the engine's main thread cannot block on a worker, with or without COOP/COEP. Consequence: an OPFS backend must be asynchronous from Godot's side (a JavaScriptBridge callback/promise bridge to a worker that owns the handles), it cannot sit behind a synchronous file API. COOP/COEP is needed only for the threaded twin and does not gate OPFS. Godot has no OPFS file system and `load_resource_pack` reads only the engine's virtual file system, so a pack must be staged into MEMFS (or fetched as bytes) at mount time and dropped after.
+
+**Recommendation.** Keep IDBFS for small caches and put OPFS (worker, async) behind `GSCloudStorageBackend` for web. Until it lands, the web default scope quota stays at about 512 MB (cache of 1-2 GB measured as workable but costing 1.2-2.4 GB of tab memory and 3-10 s extra start), the dashboard says "browser storage, held in memory while the game runs", and `MAX_PINNED_GAMES` on web counts mounted-pack doubling.
+
+**Interface changes P1 needs for OPFS.** Make the web-relevant methods awaitable, and keep metadata off the file system:
+
+- `has` and `size_of` answer from the in-memory index, never from a file probe; the index loads once at start (a JSON file in IDBFS stays fine, it is small).
+- `commit(hash)`, `remove(hash)` and `open_for_mount(hash)` are coroutines (`await`); native backends return immediately.
+- `write_partial` takes a chunk sink instead of a path: the downloader streams chunks to the backend; OPFS appends through the worker; MEMFS/native keep the file.
+- `open_for_mount(hash)` returns a staged readable path (MEMFS copy on web) plus a `release()`, so `load_resource_pack` and `path_for` consumers (mounter, warm, addon_set, overlay, eviction) do not assume the object path exists on disk.
+- `estimate()` and `persist()` unchanged.
 
 ## Sync with the account (TMC back end)
 
@@ -175,7 +203,7 @@ In the games (gs-server-deploy shell and the desktop app) the same storage page 
 | P4 client sync + shell UI | gs-cloud, gs-server-deploy | M | settings fetch/cache/offline, bridge `sync` gains settings, handshake `client_content` hints from `server.yml`, scope ids passed into `acquire`/`ensure`, in-game Settings > Downloads with quota message actions | inventory bridge/report, clear-pending, gs-ui panels |
 | P5 dashboard | website-gs (+ tmc-global if shared UI) | L | Dashboard IA above, storage page, settings page, member proxy routes, nine languages, `docs/content-storage.md` there | `/account`, avatar studio, workshop actions, member fetch |
 | P6 games + app | game-fatal-contact, game-playlot, game-airdrift, tmc-app | S | Pass scope (game slug, server id) from `fc_maps.gd` / map loaders; developer defaults in `game.yml`; GameSpice App links its settings to the shell page | `maps_delivery` |
-| P7 web backend study | gs-cloud, gs-core | S study (M if OPFS goes ahead) | Measure IDBFS tab RAM vs stored bytes and start time at 0.5/1/2 GB on staging01/PH Chrome; decide on OPFS behind `GSCloudStorageBackend` | `GSWeb` |
+| P7 web backend study | gs-cloud, gs-core | S study (M if OPFS goes ahead) | Study done (see Web RAM): IDBFS holds every byte in tab memory; OPFS worker backend is the follow-up behind `GSCloudStorageBackend` (M) | `GSWeb` |
 
 Order: P1 then P2 and P3 in parallel, then P4, then P5 and P6; P7 any time (one browser, staging only).
 
@@ -196,4 +224,4 @@ Nothing runs per frame. Resolution is per download or mount event and cached per
 2. Should quotas sync across devices? **Per platform class (desktop/web/mobile), with a device-only override.**
 3. Can a server operator force `on_join`? **No; only via required dependencies, and hints may only lower client traffic.**
 4. Does `background` also cover subscribed Workshop packs? **Yes, for the game in scope, under the same quota.**
-5. OPFS for web now or after measuring? **After P7 measures IDBFS RAM on staging.**
+5. OPFS for web now or after measuring? **Resolved by P7: measured, IDBFS costs about 1.15x stored bytes in tab memory, OPFS worker is flat; build the OPFS backend as a follow-up and keep the web default quota small until then.**
