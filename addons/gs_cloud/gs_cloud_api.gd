@@ -76,5 +76,8 @@ extends RefCounted
 #     the text a menu shows before a recommended pack is removed. Additive.
 # 38: GSCloudAddonSet derives file groups from a pack's groups.json when its signed manifest tags none (the site's publish
 #     path), so a web overlay fetches only the groups it asked for. gs_cloud_publisher_groups.gd rules_of/tag are shared. Additive.
-const LEVEL := 38
+# 39: content storage settings and quotas. GSCloudSettingsResolver (six layers, first set wins), GSCloudContentSettings, GSCloudScopeQuota
+#     (per game or server quota, oldest-first, pinned and in-use kept), keep-after-restart sweep (GSCloudStore.keep_ephemeral,
+#     record_pack scopes/keep), GSCloudConfig.max_pinned_games / inventory_max_packs / sweep_ephemeral_on_open. Needs GameSpice Core API 52 (GSBytes). Additive.
+const LEVEL := 39
 const OLDEST := 1

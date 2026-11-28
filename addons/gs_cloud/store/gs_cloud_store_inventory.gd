@@ -49,7 +49,7 @@ static func set_pinned(s: RefCounted, id: String, pinned: bool) -> GSResult:
 static func set_game_pinned(s: RefCounted, game: String, pinned: bool) -> GSResult:
 	if pinned and game.length() > GSCloudPackBook.MAX_GAME_ID:
 		return GSResult.fail(GSError.CODE_INVALID, "Game id too long.")
-	if pinned and s.packs.pinned_games.size() >= GSCloudPackBook.MAX_PINNED_GAMES and not s.packs.pinned_games.has(game):
+	if pinned and s.packs.max_pinned_games > 0 and s.packs.pinned_games.size() >= s.packs.max_pinned_games and not s.packs.pinned_games.has(game):
 		return GSResult.fail(GSError.CODE_INVALID, "Too many pinned games.")
 	var n := 0
 	for k in s.packs.records:

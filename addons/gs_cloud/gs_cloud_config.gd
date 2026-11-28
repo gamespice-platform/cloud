@@ -33,6 +33,17 @@ var limit_hint: String = ""
 ## likely to evict the whole cache.
 @export var request_persistent_storage: bool = true
 
+@export_group("Content storage")
+
+## How many games the player may pin ("Keep content downloaded"). 0 is unlimited; negative is refused.
+@export var max_pinned_games: int = 64
+
+## How many packs one inventory report lists. 0 is unlimited; negative is refused.
+@export var inventory_max_packs: int = 2000
+
+## Delete content downloaded with "keep after restart" off when the store next opens, before anything loads.
+@export var sweep_ephemeral_on_open: bool = true
+
 @export_group("Integrity")
 
 ## Refuse manifests that are not signed by a trusted key.
@@ -158,6 +169,8 @@ func sensitive_keys() -> PackedStringArray:
 
 
 func validate() -> GSResult:
+	if max_pinned_games < 0 or inventory_max_packs < 0:
+		return GSResult.fail(GSError.CODE_INVALID, "max_pinned_games and inventory_max_packs must not be negative (0 is unlimited).")
 	if cache_dir.strip_edges() == "":
 		return GSResult.fail(
 			GSError.CODE_INVALID, "cache_dir must not be empty."
@@ -250,6 +263,11 @@ func effective_cache_bytes() -> int:
 	if GSPlatform.is_mobile():
 		return mobile_cache_bytes
 	return cache_bytes
+
+
+## The platform layer (lowest) of the content settings: this build's storage ceiling, everything else the schema default.
+func platform_settings() -> Dictionary:
+	return {"quota_bytes": effective_cache_bytes()}
 
 
 ## The key that sets [method effective_cache_bytes] here, for a message that tells an operator what to change.

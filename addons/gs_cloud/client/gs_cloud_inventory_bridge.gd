@@ -75,7 +75,7 @@ func _run(op: String, m: Dictionary) -> GSResult:
 			if not (pending is Array):
 				return GSResult.fail(GSError.CODE_INVALID, "sync needs pending as an array.")
 			var applied := GSCloudInventoryReport.apply_pending(store, pending)
-			var report := GSCloudInventoryReport.body(store.inventory(), applied["ack"])
+			var report := GSCloudInventoryReport.body(store.inventory(), applied["ack"], store.config.inventory_max_packs)
 			report["done"] = applied["done"]
 			report["refused"] = applied["refused"]
 			return GSResult.success(report)

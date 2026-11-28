@@ -6,7 +6,7 @@ extends RefCounted
 ## ([GSCloudInventoryBridge]'s `sync` op for the shell). Schema: website-city docs/api/content-inventory.md.
 
 const CHANNEL := "cloud.inventory"
-## The site refuses a report of more packs than this.
+## The site's default limit on packs in one report; see [member GSCloudConfig.inventory_max_packs].
 const MAX_PACKS := 2000
 const MAX_ID := 160
 const MAX_VERSION := 64
@@ -18,11 +18,11 @@ const ACTIONS: PackedStringArray = ["delete", "pin", "unpin"]
 
 ## The report body for [param inventory] (a [method GSCloudStore.inventory] result) and [param ack]
 ## (`[{packId, version, action}]`, actions that could never take effect and so must be settled by acknowledgement).
-## The list is cut at [constant MAX_PACKS], most recently used first (the order [method GSCloudStore.inventory] gives).
-static func body(inventory: Array, ack: Array = []) -> Dictionary:
+## The list is cut at [param max_packs] (0 is unlimited), most recently used first (the order [method GSCloudStore.inventory] gives).
+static func body(inventory: Array, ack: Array = [], max_packs: int = MAX_PACKS) -> Dictionary:
 	var packs: Array = []
 	for r in inventory:
-		if packs.size() >= MAX_PACKS:
+		if max_packs > 0 and packs.size() >= max_packs:
 			break
 		if not (r is Dictionary):
 			continue
@@ -46,7 +46,7 @@ static func body(inventory: Array, ack: Array = []) -> Dictionary:
 		})
 	var acks: Array = []
 	for a in ack:
-		if acks.size() >= MAX_PACKS:
+		if max_packs > 0 and acks.size() >= max_packs:
 			break
 		if a is Dictionary and ACTIONS.has(str(a.get("action", ""))) and str(a.get("packId", "")) != "":
 			acks.append({"packId": str(a["packId"]), "version": str(a.get("version", "")), "action": str(a["action"])})

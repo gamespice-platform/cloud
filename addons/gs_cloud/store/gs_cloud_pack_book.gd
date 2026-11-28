@@ -6,12 +6,15 @@ extends RefCounted
 
 const CHANNEL := "cloud.store"
 const VERSION := 1
-const MAX_PINNED_GAMES := 64
+const MAX_PINNED_GAMES := 64 ## the default for [member max_pinned_games]
 const MAX_GAME_ID := 128
 const KINDS: PackedStringArray = ["game", "map", "weapon", "workshop"]
 
-## key ("id@version") -> {id, version, kind, game, name, hashes:Array, last_used:int, pinned:bool}
+## key ("id@version") -> {id, version, kind, game, name, hashes:Array, last_used:int, pinned:bool, scopes:{scope: last_used}, ephemeral:bool}
 var records: Dictionary = {}
+
+## How many games may be pinned (0 is unlimited); the store sets it from the config.
+var max_pinned_games: int = MAX_PINNED_GAMES
 
 ## Games whose packs start pinned ("Keep content downloaded").
 var pinned_games: PackedStringArray = PackedStringArray()
@@ -41,10 +44,13 @@ func load_file() -> void:
 				if h is String and h.length() == 64 and h.is_valid_hex_number(false):
 					good.append(h)
 			e["hashes"] = good
+			if not (e.get("scopes") is Dictionary):
+				e["scopes"] = {}
+			e["ephemeral"] = bool(e.get("ephemeral", false))
 			records[str(k)] = e
 	if d.get("pinned_games") is Array:
 		for g in (d["pinned_games"] as Array):
-			if pinned_games.size() < MAX_PINNED_GAMES and str(g).length() <= MAX_GAME_ID:
+			if (max_pinned_games <= 0 or pinned_games.size() < max_pinned_games) and str(g).length() <= MAX_GAME_ID:
 				pinned_games.append(str(g))
 
 
@@ -58,12 +64,16 @@ func save() -> void:
 		GSLog.warn(CHANNEL, "could not write the pack inventory", {"detail": written.error.detail})
 
 
-## Notes that [param manifest] is in the store, creating or refreshing its record.
-func record(manifest: GSCloudManifest, now: int) -> void:
+## Notes that [param manifest] is in the store, creating or refreshing its record. It is attributed to each of [param scopes] (a scope is
+## `game:<slug>` or `server:<id>`). With [param keep] false a new record is ephemeral, swept at the next start; keeping clears that.
+func record(manifest: GSCloudManifest, now: int, scopes: PackedStringArray = PackedStringArray(), keep: bool = true) -> void:
 	var key := manifest.key()
 	var kind := str(manifest.metadata.get("kind", "game"))
 	var game := str(manifest.metadata.get("game", ""))
 	var existing: Dictionary = records.get(key, {})
+	var held: Dictionary = (existing.get("scopes", {}) as Dictionary).duplicate()
+	for sc in scopes:
+		held[sc] = now
 	records[key] = {
 		"id": manifest.content_id,
 		"version": manifest.version,
@@ -73,12 +83,22 @@ func record(manifest: GSCloudManifest, now: int) -> void:
 		"hashes": Array(manifest.unique_hashes()),
 		"last_used": now,
 		"pinned": bool(existing.get("pinned", false)) if not existing.is_empty() else (game != "" and game in pinned_games),
+		"scopes": held,
+		"ephemeral": (not keep) and (existing.is_empty() or bool(existing.get("ephemeral", false))),
 	}
 	dirty = true
 
 
 func touch(key: String, now: int) -> void:
 	if records.has(key):
+		records[key]["last_used"] = now
+		dirty = true
+
+
+## Marks pack [param key] as used for [param scope] now, adding the claim if it had none.
+func touch_scope(key: String, scope: String, now: int) -> void:
+	if records.has(key):
+		records[key]["scopes"][scope] = now
 		records[key]["last_used"] = now
 		dirty = true
 

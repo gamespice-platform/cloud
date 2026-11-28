@@ -13,6 +13,7 @@ const CHANNEL := "cloud.store"
 const _Inventory := preload("gs_cloud_store_inventory.gd")
 const _Report := preload("gs_cloud_store_report.gd")
 const _Eviction := preload("gs_cloud_store_eviction.gd")
+const _Sweep := preload("gs_cloud_store_sweep.gd")
 
 ## Index schema version.
 const INDEX_VERSION := 1
@@ -50,6 +51,7 @@ var embedded: int = -1
 func _init(p_config: GSCloudConfig) -> void:
 	config = p_config
 	packs = GSCloudPackBook.new(config.cache_dir.path_join("inventory.json"))
+	packs.max_pinned_games = config.max_pinned_games
 
 
 ## Creates the cache directories, loads the index, and resolves the size limit.
@@ -69,6 +71,8 @@ func open() -> GSResult:
 
 	_load_index()
 	packs.load_file()
+	if config.sweep_ephemeral_on_open:
+		_Sweep.sweep(self)
 	await _resolve_limit()
 	if packs.any_pinned():
 		_request_persist()
@@ -734,9 +738,14 @@ func describe_lines() -> PackedStringArray:
 
 
 ## Notes a pack as held (and just used). Called by [GSCloudClient] once its objects are in.
-func record_pack(manifest: GSCloudManifest) -> void:
-	packs.record(manifest, int(Time.get_unix_time_from_system()))
+func record_pack(manifest: GSCloudManifest, scopes: PackedStringArray = PackedStringArray(), keep: bool = true) -> void:
+	packs.record(manifest, int(Time.get_unix_time_from_system()), scopes, keep)
 	flush_index()
+
+
+## "Keep after restart" turned back on: what is held now is no longer swept. Returns how many packs it kept.
+func keep_ephemeral() -> int:
+	return _Sweep.keep_all(self)
 
 
 ## One entry per pack: id, version, kind (game|map|weapon|workshop), game, name, bytes, last_used (unix s), pinned, platform (web|app).
