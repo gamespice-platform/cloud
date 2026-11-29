@@ -98,8 +98,11 @@ func make_room(manifest: GSCloudManifest, incoming: int, protect: PackedStringAr
 		var made := GSCloudScopeQuota.make_room(store, scope, quota, incoming, protect, foreground)
 		if not made.ok:
 			return made
-	# The resolver's answer, so a ceiling nobody set falls back to the platform default (0 is unlimited) instead of going unchecked.
+	# The resolver's answer, so a limit nobody set falls back to the platform default (0 is unlimited). The build's own ceiling
+	# is the store's to enforce (it evicts, and refuses only on measured free space), so it is not refused here unless the player set it.
 	var cap := resolver.global_quota_bytes()
+	if config != null and cap == config.effective_cache_bytes() and int(resolver.player_layer("global").get("quota_bytes", 0)) != cap:
+		cap = 0
 	if cap > 0 and store.total_bytes() + incoming > cap:
 		var err := GSError.make(GSError.CODE_QUOTA, "Not enough room under your overall storage limit of %s." % GSPaths.format_bytes(cap), "held %s, incoming %s" % [GSPaths.format_bytes(store.total_bytes()), GSPaths.format_bytes(incoming)])
 		err.context = {"scope": "global", "needed": store.total_bytes() + incoming - cap, "limit": cap, "actions": GSCloudScopeQuota.ACTIONS}
