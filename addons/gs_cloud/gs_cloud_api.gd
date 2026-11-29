@@ -79,5 +79,7 @@ extends RefCounted
 # 39: content storage settings and quotas. GSCloudSettingsResolver (six layers, first set wins), GSCloudContentSettings, GSCloudScopeQuota
 #     (per game or server quota, oldest-first, pinned and in-use kept), keep-after-restart sweep (GSCloudStore.keep_ephemeral,
 #     record_pack scopes/keep), GSCloudConfig.max_pinned_games / inventory_max_packs / sweep_ephemeral_on_open. Needs GameSpice Core API 52 (GSBytes). Additive.
-const LEVEL := 39
+# 40: content storage p2. GSCloudBackgroundJob (background/): the background download engine (token-bucket cap, pause/throttle in play, metered, yield to on-demand,
+#     stop at the scope quota), GSCloudTokenBucket, GSCloudBackgroundGate, GSCloudBackgroundQueue, GSCloudDownloader.rate_fn.
+const LEVEL := 40
 const OLDEST := 1

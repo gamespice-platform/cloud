@@ -179,6 +179,24 @@ In the games (gs-server-deploy shell and the desktop app) the same storage page 
 
 Order: P1 then P2 and P3 in parallel, then P4, then P5 and P6; P7 any time (one browser, staging only).
 
+## Background job (P2, API 40)
+
+`GSCloudBackgroundJob` (`addons/gs_cloud/background/`) downloads a game's or server's packs without mounting them. It is a Node: `setup(client, resolver)`, then `await run(entries)` with `entries = [{scope, game, server, rank, packs: [{id, version, required}]}]`. Rank 0 is the server, 1 the current game, 2 other games.
+
+| Rule | How |
+| --- | --- |
+| Policy | `should_fetch` per pack; `lazy` fetches only `required`, `on_join` only with `moment = "join"`, `background` always. Required packs bypass the gate. |
+| Cap | `background_bytes_per_sec` through `GSCloudTokenBucket` (0 = unlimited); the job sets `GSCloudDownloader.rate_fn`, awaited per file, which also does the pause and pacing. |
+| Play | `set_playing(bool)`; `pause` holds at the next file, `throttle` caps at `play_rate`, `full` ignores play. |
+| On-demand first | the job holds while the downloader pool runs workers it did not start. |
+| Metered | `never` or a "no" stops the run (`metered`); `ask` emits `metered_question(bytes)`, stops (`metered_ask`); call `answer_metered(bool)` and `run` again. |
+| Quota | `make_room`; `background` never evicts, `on_join` may but not what its own run fetched. A refusal stops that scope with `quota_stopped(scope, notice, error, not_downloaded)`; the error is `CODE_QUOTA` with the three menu actions. |
+| Resume | every `run` rebuilds the queue; held packs cost nothing and partials resume by range. |
+
+For the Downloads panel (P4): signals `progress(snapshot)`, `pack_done(key)`, `pack_failed(key, error)`, `quota_stopped`, `metered_question`, `finished(summary)`; `snapshot()` returns `{state, reason, current, current_done_bytes, done_bytes, packs_done, packs_total, rate}`; `cancel()`. One job runs per process.
+
+Web: nothing blocks the main thread (per-file awaits, chunked writes) and every store call is awaited, so an OPFS backend (P7) can replace IDBFS without touching the job. Because IDBFS keeps all bytes in tab memory (about 1.15x), the web default quota should be about 512 MB; that default is set by the caller (P7), not here.
+
 ## Tests
 
 - **gs-cloud headless selftests** (via hv, PH): resolver precedence table (every layer, inherit, constraint cases, server hint asking for more refused), units parser table, scope quota LRU with shared objects across two scopes, pinned/in-use never evicted, `CODE_QUOTA` detail text, ephemeral sweep across a simulated restart, background job stop-at-quota and yield-to-on-demand, offline settings cache.

@@ -89,6 +89,8 @@ var _last_emit_ms: int = 0
 var _rate_samples: Array = []
 
 ## Bytes charged against the throttle in the current second.
+## A per-file hook ([code]await rate_fn.call(bytes)[/code], API 40) for a caller's own byte budget or pause (the background job); replaces the global throttle while set.
+var rate_fn: Callable = Callable()
 var _throttle_window_start_ms: int = 0
 var _throttle_bytes_this_window: int = 0
 
@@ -585,6 +587,9 @@ func is_running() -> bool:
 ## Per file, since [method GSHttp.download_to_file] has no chunk callbacks, so coarse: a large file
 ## overshoots its second and the next waits it off. Enough to leave a playable connection, not precise shaping.
 func _apply_throttle(bytes: int) -> void:
+	if rate_fn.is_valid():
+		await rate_fn.call(bytes)
+		return
 	if config.throttle_bytes_per_sec <= 0 or bytes <= 0:
 		return
 
