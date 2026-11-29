@@ -91,9 +91,7 @@ signal _acquire_finished(content_key: String, result: GSResult)
 @export var scheduler_ref: GSNodeRef = null
 
 var store: GSCloudStore = null
-
-## Settings, scopes and usage for the Downloads and storage screen; made by [method start].
-var content: GSCloudContentStorage = null
+var content: GSCloudContentStorage = GSCloudContentStorage.new()  # settings, scopes, usage for the storage screen; start() fills it
 var mounter: GSCloudMounter = null
 var downloader: GSCloudDownloader = null
 var scheduler: GSScheduler = null
@@ -167,25 +165,19 @@ func start() -> GSResult:
 
 	config.apply_env()
 	config.apply_cli()
-
 	var valid := config.validate()
 	if not valid.ok:
 		return _fail(valid.error)
 
 	config.warn_about_risky_settings()
-
 	_resolve_scheduler()
-
 	_http = GSHttp.new()
 	_http.name = "ManifestHttp"
 	_http.timeout_sec = 30.0
-	# A manifest is small; a hostile host should not be able to stream gigabytes
-	# into memory before we notice it is not JSON.
+	# A manifest is small; cap it so a hostile host cannot stream gigabytes before we notice it is not JSON.
 	_http.max_response_bytes = 8 * 1024 * 1024
 	add_child(_http)
-
-	# Objects: no response cap, and a longer timeout. A game pack is tens or hundreds of
-	# megabytes and thirty seconds is a small map on a slow line. See `_object_http`.
+	# Objects: no response cap and a longer timeout (packs are tens of MB). See `_object_http`.
 	_object_http = GSHttp.new()
 	_object_http.name = "ObjectHttp"
 	_object_http.timeout_sec = config.file_timeout_sec
@@ -198,8 +190,7 @@ func start() -> GSResult:
 		return _fail(opened.error)
 
 	store.sweep_partials()
-	content = GSCloudContentStorage.new(store, config)
-	content.open()
+	content.attach(store, config)
 
 	if config.verify_cache_on_start:
 		_set_phase(Phase.VERIFYING, "Checking downloaded content…")
@@ -215,7 +206,6 @@ func start() -> GSResult:
 
 	_started = true
 	_set_phase(Phase.IDLE, "")
-
 	GSLog.info(CHANNEL, "client ready", store.describe())
 
 	# Never fails the start: without the list the origin serves everything.
@@ -704,13 +694,12 @@ func _download(
 		job.add_pack(key, int(plan["missing_bytes"]), int(plan["missing_files"]))
 
 	if int(plan["missing_files"]) == 0:
-		_record(manifest)
+		content.record(manifest)
 		return GSResult.success(true)
 
-	if content != null:
-		var room := content.make_room(manifest, int(plan["missing_bytes"]), PackedStringArray([key]))
-		if not room.ok:
-			return room
+	var room := content.make_room(manifest, int(plan["missing_bytes"]), PackedStringArray([key]))
+	if not room.ok:
+		return room
 
 	_set_phase(
 		Phase.DOWNLOADING,
@@ -729,16 +718,8 @@ func _download(
 	pool.give_back(worker)
 
 	if synced.ok:
-		_record(manifest)
+		content.record(manifest)
 	return synced
-
-
-## Notes [param manifest] as held, for the game and server in [member content]'s context, and as one to sweep when the player does not keep downloads.
-func _record(manifest: GSCloudManifest) -> void:
-	if content == null:
-		store.record_pack(manifest)
-		return
-	store.record_pack(manifest, content.scopes_for(manifest), content.keep())
 
 
 ## Whether this build has the addon API a pack's [code]requires.json[/code] asks for. Read from the store so the pack need not be mounted; no such file (older packs, or one this acquisition did not fetch) means nothing to check.

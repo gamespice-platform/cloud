@@ -28,6 +28,19 @@ func _init(p_store: GSCloudStore = null, p_config: GSCloudConfig = null) -> void
 	sync.platform = "web" if GSPlatform.is_web() else ("mobile" if GSPlatform.is_mobile() else "desktop")
 
 
+## Gives the storage its [param p_store] and [param p_config], then reads the saved settings. Used by the client's start().
+func attach(p_store: GSCloudStore, p_config: GSCloudConfig) -> void:
+	store = p_store
+	config = p_config
+	open()
+
+
+## Notes [param manifest] as held for the current game and server, and as one to sweep when the player does not keep downloads.
+func record(manifest: GSCloudManifest) -> void:
+	if store != null:
+		store.record_pack(manifest, scopes_for(manifest), keep())
+
+
 ## Sets the platform layer from the config and reads the saved player layers. Never fails the start: a damaged file is logged and the defaults apply.
 func open() -> GSResult:
 	if config != null:
