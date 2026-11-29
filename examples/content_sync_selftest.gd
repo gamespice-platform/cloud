@@ -5,7 +5,7 @@ extends Node
 ## Run: res://examples/content_sync_selftest.tscn
 
 const WORK := "user://gs_cloud_content_sync_test"
-const CHECKS := 37
+const CHECKS := 39
 
 var _passed := 0
 var _failed := 0
@@ -206,6 +206,12 @@ func _wiring() -> void:
 	_check(room.ok or room.error.code == GSError.CODE_QUOTA, "making room answers")
 	var big := c.make_room(m2, 99999, PackedStringArray(["arena_core@1"]), true)
 	_check(not big.ok and big.error.code == GSError.CODE_QUOTA and (big.error.context["actions"] as Array).size() == 3, "a refusal carries the actions for a screen")
+	c.resolver.set_player("game:arena", {})
+	var open := c.make_room(m2, 99999, PackedStringArray(), true)
+	_check(open.ok, "with no limit anywhere, nothing is refused (0 is unlimited)")
+	c.resolver.set_platform({"quota_bytes": 4096})
+	var floor_ := c.make_room(m2, 99999, PackedStringArray(["arena_core@1"]), true)
+	_check(not floor_.ok and int(floor_.error.context["limit"]) == 4096 and c.resolver.global_quota_bytes() == 4096, "a platform default limit holds although the player set none")
 	var rep := GSCloudInventoryReport.body(store.inventory())
 	var scopes: Dictionary = (rep["packs"] as Array)[0].get("scopes", {})
 	_check(scopes.has("game:arena") and scopes.has("server:42") and not scopes.has("global"), "the inventory report names the scopes, never global")

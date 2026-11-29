@@ -1,9 +1,21 @@
 {
-  "note": "Sizes that GSBytes (gs-core) and website-city src/types/bytes.ts must read the same. Binary units: KB = KiB = 1024. Edge cases they disagree on are not here; see docs/content-sync.md.",
+  "note": "Sizes that GSBytes (gs-core) and website-city src/types/bytes.ts must read the same, row for row; the two copies of this file must be byte-identical (cmp). Binary units: KB = KiB = 1024. A fraction of a unit rounds to the nearest byte; a bare number or B is whole bytes; no exponent, sign, grouping or inner spaces; above 2^53-1 is refused.",
   "ok": [
-    ["0", 0], ["1", 1], ["512", 512], ["1KB", 1024], ["1KiB", 1024], ["1MB", 1048576], ["1MiB", 1048576],
-    ["4GB", 4294967296], ["4 GiB", 4294967296], ["512MB", 536870912], ["1.5GB", 1610612736], ["1.5TB", 1649267441664],
-    ["2tib", 2199023255552], ["  3 gb ", 3221225472]
+    ["0", 0], ["0B", 0], ["1", 1], ["512", 512],
+    ["1024", 1024], ["1KB", 1024], ["1KiB", 1024], ["1K", 1024],
+    ["1MB", 1048576], ["1MiB", 1048576], ["4GB", 4294967296], ["4 GiB", 4294967296],
+    ["2G", 2147483648], ["512MB", 536870912], ["500 mb", 524288000], ["1.5GB", 1610612736],
+    ["1.5TB", 1649267441664], ["2tib", 2199023255552], ["  3 gb ", 3221225472], ["0.5GB", 536870912],
+    [".5GB", 536870912], ["1.5KB", 1536], ["0.3KB", 307], ["0.7KB", 717],
+    ["0.4KB", 410], ["9007199254740991", 9007199254740991]
   ],
-  "bad": ["", "abc", "-1GB", "5XB", "GB"]
+  "bad": [
+    "", "abc", "-1GB", "-1",
+    "+1GB", "5XB", "GB", "1e3",
+    "1E3", "1_000", "1 2GB", "1,5GB",
+    "1..5GB", "5.GB", "1.5", "0.5",
+    "1.5B", "0.5B", "4GB extra", "2 giga",
+    "99999999TB", "9007199254740992", "8192TB", "0x10",
+    "١GB"
+  ]
 }

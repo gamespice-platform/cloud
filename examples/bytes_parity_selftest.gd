@@ -4,6 +4,7 @@ extends Node
 ## Run: res://examples/bytes_parity_selftest.tscn
 
 const TABLE := "res://examples/fixtures/bytes_parity.json"
+const EXPECTED_ROWS := 51  # 26 ok + 25 bad; update with the table (the website test pins the same count)
 
 
 func _ready() -> void:
@@ -31,4 +32,4 @@ func _ready() -> void:
 		else:
 			passed += 1
 	print("bytes parity: %d passed, %d failed" % [passed, failed])
-	get_tree().quit(1 if failed > 0 or total != 19 else 0)
+	get_tree().quit(1 if failed > 0 or total != EXPECTED_ROWS else 0)

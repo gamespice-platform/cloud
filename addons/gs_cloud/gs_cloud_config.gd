@@ -13,7 +13,7 @@ extends GSConfig
 ## Cache ceiling in bytes; 0 is unlimited. Unreferenced objects are evicted LRU past it.
 ## Defaults to 4 GiB, too much for a phone (see [member mobile_cache_bytes]). [b]A dedicated server
 ## should set 0[/b]: mounted objects cannot be evicted, so past the ceiling the next map is refused.
-## Env [code]GS_CLOUD_CACHE_BYTES[/code], argument [code]--cloud-cache-bytes[/code].
+## Env [code]GS_CLOUD_CACHE_BYTES[/code], argument [code]--cloud-cache-bytes[/code]; a size such as [code]4GB[/code] works in a file, the environment and the argument (see [method size_keys]).
 @export var cache_bytes: int = 4 * 1024 * 1024 * 1024
 
 ## Where an operator of this host changes the ceiling, said in a quota refusal beside the GameSpice Cloud
@@ -159,6 +159,11 @@ func env_prefix() -> String:
 
 func cli_prefix() -> String:
 	return "--cloud-"
+
+
+## The byte-size keys: [code]4GB[/code], [code]512MiB[/code] or a plain byte count, 0 unlimited, anything else refused naming the key.
+func size_keys() -> PackedStringArray:
+	return PackedStringArray(["cache_bytes", "mobile_cache_bytes", "throttle_bytes_per_sec", "prefetch_max_bytes"])
 
 
 func sensitive_keys() -> PackedStringArray:

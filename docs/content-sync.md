@@ -33,14 +33,16 @@ var panel := GSCloudStoragePanel.new(); add_child(panel); panel.bind(client.cont
 - Only `global`, `game:<slug>` and `server:<numeric id>` go to the account. `server:addr:...` stays on the device.
 - Edits go to the device-class row (desktop, web, mobile) when that row already sets the field, else to `all`.
 - A download records `game:<slug>` and `server:<id>` on the pack; `make_room` enforces each scope's limit before fetching and a refusal is `CODE_QUOTA` with `context.actions`.
-- The overall (`global`) limit is enforced only when the player set it.
+- The overall (`global`) limit is enforced from the resolver: the player's own, else the platform default; 0 is unlimited.
 - The inventory report carries `scopes` per pack (never `global`, newest 32).
 
 ## Units
 
 `GSBytes` and the website's `bytes.ts` use binary units (KB = KiB = 1024) and agree on `examples/fixtures/bytes_parity.json`
-(checked by `examples/bytes_parity_selftest.tscn`; the same table passes `ParseBytes`). They differ on rounding of fractional bytes,
-`1e3`, `.5GB`, `1_000` and `1 2GB` (gs-core reads 12 GB); `bytes.ts` is stricter. Aligning gs-core is a gs-core change.
+(checked by `examples/bytes_parity_selftest.tscn`; the same table, byte for byte, passes `ParseBytes` in website-city `src/types/bytes_parity.json`).
+Fractions round half up (`0.3KB` = 307), a bare or `B` fraction, `1e3`, `1_000`, `1 2GB` and a sign are refused naming the field. Change one
+side and the table in both repos together.
+`GSCloudConfig` accepts sizes such as `4GB` for `cache_bytes`, `mobile_cache_bytes`, `throttle_bytes_per_sec` and `prefetch_max_bytes` from file, env and CLI.
 
 ## Tests
 
