@@ -24,6 +24,7 @@ static func inventory(s: RefCounted) -> Array[Dictionary]:
 			"id": r["id"], "version": r["version"], "kind": r["kind"], "game": r["game"], "name": r["name"],
 			"bytes": bytes, "last_used": int(r["last_used"]), "pinned": bool(r["pinned"]),
 			"platform": "web" if GSPlatform.is_web() else "app",
+			"scopes": (r.get("scopes", {}) as Dictionary).duplicate(),
 		})
 	for k in gone:
 		s.packs.records.erase(k)

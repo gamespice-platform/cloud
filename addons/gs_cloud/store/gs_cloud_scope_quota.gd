@@ -66,6 +66,30 @@ static func make_room(store: RefCounted, scope: String, quota: int, incoming: in
 	return GSResult.success({"usage": used - dropped, "freed": freed, "evicted": evicted})
 
 
+## Drops everything [param scope] holds that [method make_room] could: pinned, in-use and [param protect]ed packs stay, and a pack another
+## scope holds loses only this scope's claim. Succeeds with `{freed, evicted:[keys], kept}`, `kept` the packs still held for the scope.
+static func release(store: RefCounted, scope: String, protect: PackedStringArray = PackedStringArray()) -> GSResult:
+	var freed := 0
+	var evicted: Array = []
+	for c: Dictionary in _candidates(store, scope, protect):
+		var gone := _drop(store, str(c["key"]), scope)
+		if gone >= 0:
+			freed += gone
+			evicted.append(c["key"])
+	store.packs.dirty = true
+	store.flush_index()
+	GSLog.info(CHANNEL, "scope released", {"scope": scope, "dropped": evicted.size(), "freed": GSPaths.format_bytes(freed)})
+	return GSResult.success({"freed": freed, "evicted": evicted, "kept": _held_count(store, scope)})
+
+
+static func _held_count(store: RefCounted, scope: String) -> int:
+	var n := 0
+	for key: String in store.packs.records:
+		if (store.packs.records[key].get("scopes", {}) as Dictionary).has(scope):
+			n += 1
+	return n
+
+
 ## Packs [method make_room] may drop for [param scope], oldest use in the scope first: `[{key, bytes, used}]`.
 static func _candidates(store: RefCounted, scope: String, protect: PackedStringArray) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []

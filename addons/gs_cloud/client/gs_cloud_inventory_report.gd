@@ -8,6 +8,7 @@ extends RefCounted
 const CHANNEL := "cloud.inventory"
 ## The site's default limit on packs in one report; see [member GSCloudConfig.inventory_max_packs].
 const MAX_PACKS := 2000
+const MAX_SCOPES := 32
 const MAX_ID := 160
 const MAX_VERSION := 64
 const MAX_NAME := 200
@@ -34,7 +35,7 @@ static func body(inventory: Array, ack: Array = [], max_packs: int = MAX_PACKS) 
 		var stamp: Variant = null
 		if used > 0:
 			stamp = Time.get_datetime_string_from_unix_time(used) + "Z"
-		packs.append({
+		var entry := {
 			"packId": id,
 			"version": version,
 			"name": str(r.get("name", "")).left(MAX_NAME),
@@ -43,7 +44,11 @@ static func body(inventory: Array, ack: Array = [], max_packs: int = MAX_PACKS) 
 			"bytes": maxi(0, int(r.get("bytes", 0))),
 			"pinned": bool(r.get("pinned", false)),
 			"lastUsed": stamp,
-		})
+		}
+		var held := _scopes(r.get("scopes"))
+		if not held.is_empty():
+			entry["scopes"] = held
+		packs.append(entry)
 	var acks: Array = []
 	for a in ack:
 		if max_packs > 0 and acks.size() >= max_packs:
@@ -84,3 +89,15 @@ static func apply_pending(store: GSCloudStore, pending: Array) -> Dictionary:
 		if res.error.code != GSError.CODE_STATE:
 			ack.append({"packId": id, "version": version, "action": action})
 	return {"done": done, "refused": refused, "ack": ack}
+
+
+## The scopes the site can hold, `{scope: ISO date}`, newest [constant MAX_SCOPES] only: a LAN server's address and any key the site would refuse stay home.
+static func _scopes(raw: Variant) -> Dictionary:
+	var out := {}
+	if not (raw is Dictionary):
+		return out
+	var keys: Array = (raw as Dictionary).keys().filter(func(k: Variant) -> bool: return GSCloudSettingsSync.is_synced_scope(str(k)) and str(k) != "global")
+	keys.sort_custom(func(a: Variant, b: Variant) -> bool: return int(raw[a]) > int(raw[b]))
+	for k: Variant in keys.slice(0, MAX_SCOPES):
+		out[str(k)] = Time.get_datetime_string_from_unix_time(int(raw[k])) + "Z"
+	return out

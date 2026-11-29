@@ -1,0 +1,9 @@
+{
+  "note": "Sizes that GSBytes (gs-core) and website-city src/types/bytes.ts must read the same. Binary units: KB = KiB = 1024. Edge cases they disagree on are not here; see docs/content-sync.md.",
+  "ok": [
+    ["0", 0], ["1", 1], ["512", 512], ["1KB", 1024], ["1KiB", 1024], ["1MB", 1048576], ["1MiB", 1048576],
+    ["4GB", 4294967296], ["4 GiB", 4294967296], ["512MB", 536870912], ["1.5GB", 1610612736], ["1.5TB", 1649267441664],
+    ["2tib", 2199023255552], ["  3 gb ", 3221225472]
+  ],
+  "bad": ["", "abc", "-1GB", "5XB", "GB"]
+}
