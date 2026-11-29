@@ -35,23 +35,42 @@ func _ready() -> void:
 	await _run()
 
 
+var _client: Node
+var _job: GSCloudBackgroundJob
+var _manifests: Array = []
+var _entry: Dictionary = {}
+
+
 func _run() -> void:
 	_line("[b]gs-cloud background job over HTTP[/b]")
+	if not await _setup():
+		await _finish(1)
+		return
+	await _capped_run()
+	await _repeat_run()
+	await _paused_run()
+	_job.queue_free()
+	_client.queue_free()
+	_check("every check ran", _checks + 1 == CHECKS, "%d of %d" % [_checks + 1, CHECKS])
+	_line("")
+	_line("[b]%s[/b]" % ("%d check(s) FAILED" % _failures if _failures > 0 else "done"))
+	await _finish(1 if _failures > 0 else 0)
+
+
+func _setup() -> bool:
 	GSPaths.remove_tree(WORK)
 	var keys := GSCloudSignature.generate_keypair(2048)
 	if not keys.ok:
 		await _fail("keygen", keys)
-		return
+		return false
 	var key_pair: Dictionary = keys.value
 	var publish_dir := WORK.path_join("published")
-	var manifests: Array = []
 	for i in PACKS + 1:
 		var made := _publish(i, key_pair, publish_dir)
 		if not made.ok:
 			await _fail("publishing pack %d" % i, made)
-			return
-		manifests.append(made.value)
-
+			return false
+		_manifests.append(made.value)
 	_server = TestServer.new()
 	_server.name = "TestHttpServer"
 	_server.root = publish_dir
@@ -59,12 +78,19 @@ func _run() -> void:
 	var listening: GSResult = _server.start(0)
 	if not listening.ok:
 		await _fail("starting the test server", listening)
-		return
+		return false
+	_client = await _make_client(key_pair)
+	if _client == null:
+		return false
+	_make_job()
+	var packs: Array = []
+	for i in PACKS:
+		packs.append({"id": "bg_%d" % i, "version": "1.0.0", "required": false, "manifest": _manifests[i]})
+	_entry = {"scope": "game:demo", "game": "demo", "server": "", "rank": 1, "packs": packs}
+	return true
 
-	var client := await _make_client(key_pair)
-	if client == null:
-		await _finish(1)
-		return
+
+func _make_job() -> void:
 	var resolver := GSCloudSettingsResolver.new()
 	resolver.set_developer({
 		"policy": "background",
@@ -72,66 +98,56 @@ func _run() -> void:
 		"background_while_playing": "pause",
 		"metered": "always",
 	})
-	var job := GSCloudBackgroundJob.new()
-	add_child(job)
-	job.setup(client, resolver)
-	job.poll_sec = 0.05
-	job.is_metered_fn = func() -> bool: return false
-	job.busy_fn = func() -> bool: return false
-	job.resolve_fn = func(p: Dictionary) -> GSResult: return GSResult.success(p["manifest"])
+	_job = GSCloudBackgroundJob.new()
+	add_child(_job)
+	_job.setup(_client, resolver)
+	_job.poll_sec = 0.05
+	_job.is_metered_fn = func() -> bool: return false
+	_job.busy_fn = func() -> bool: return false
+	_job.resolve_fn = func(p: Dictionary) -> GSResult: return GSResult.success(p["manifest"])
 
-	var packs: Array = []
-	for i in PACKS:
-		packs.append({"id": "bg_%d" % i, "version": "1.0.0", "required": false, "manifest": manifests[i]})
-	var entry := {"scope": "game:demo", "game": "demo", "server": "", "rank": 1, "packs": packs}
 
+func _capped_run() -> void:
 	var seen := [0, 0]
-	job.progress.connect(func(_s: Dictionary) -> void: seen[0] += 1)
-	job.pack_done.connect(func(_k: String) -> void: seen[1] += 1)
-
-	# 2. capped run
+	_job.progress.connect(func(_s: Dictionary) -> void: seen[0] += 1)
+	_job.pack_done.connect(func(_k: String) -> void: seen[1] += 1)
 	var t0 := Time.get_ticks_msec()
-	var r: GSResult = await job.run([entry])
+	var r: GSResult = await _job.run([_entry])
 	var took := (Time.get_ticks_msec() - t0) / 1000.0
 	var total := PACKS * PACK_BYTES
 	_check("the run succeeded", r.ok, "" if r.ok else str(r.error))
 	_check("every pack was fetched", r.ok and int(r.value["packs_fetched"]) == PACKS)
-	_check("every pack is held", _all_held(client, manifests))
+	_check("every pack is held", _all_held(_client, _manifests))
 	_check("progress and pack signals fired", seen[0] >= PACKS * 2 and seen[1] == PACKS, "%d %d" % [seen[0], seen[1]])
 	# The last pack is not waited for, so the floor is the bytes before it over the cap.
 	var floor_sec := float(total - PACK_BYTES) / float(CAP) * 0.8
 	_check("the cap paced the run", took >= floor_sec, "%.2fs, floor %.2fs" % [took, floor_sec])
 	_check("the server saw the object requests", _object_requests() >= PACKS)
 
-	# 3. nothing twice
+
+func _repeat_run() -> void:
 	_server.log.clear()
-	var again: GSResult = await job.run([entry])
+	var again: GSResult = await _job.run([_entry])
 	_check("a second run fetches no objects", again.ok and _object_requests() == 0)
 
-	# 4. pause while playing, on the extra pack
+
+func _paused_run() -> void:
 	var extra := {"scope": "game:demo", "game": "demo", "server": "", "rank": 1, "packs": [
-		{"id": "bg_extra", "version": "1.0.0", "required": false, "manifest": manifests[PACKS]}]}
-	job.set_playing(true)
+		{"id": "bg_extra", "version": "1.0.0", "required": false, "manifest": _manifests[PACKS]}]}
+	_job.set_playing(true)
 	var paused_run := [null]
-	var runner := func() -> void: paused_run[0] = await job.run([extra])
+	var runner := func() -> void: paused_run[0] = await _job.run([extra])
 	runner.call()
 	await get_tree().create_timer(0.6).timeout
-	_check("a pack waits while the player is in a match", job.is_running() and not client.store.has(_first_sha(manifests[PACKS])), str(job.snapshot()["state"]))
-	job.set_playing(false)
+	_check("a pack waits while the player is in a match", _job.is_running() and not _client.store.has(_first_sha(_manifests[PACKS])), str(_job.snapshot()["state"]))
+	_job.set_playing(false)
 	var waited := 0.0
 	while paused_run[0] == null and waited < 20.0:
 		await get_tree().create_timer(0.1).timeout
 		waited += 0.1
 	var done_after: GSResult = paused_run[0]
 	_check("it finishes once play ends", done_after != null and done_after.ok and int(done_after.value["packs_fetched"]) == 1)
-	_check("the held pack is on disk", client.store.has(_first_sha(manifests[PACKS])))
-
-	job.queue_free()
-	client.queue_free()
-	_check("every check ran", _checks + 1 == CHECKS, "%d of %d" % [_checks + 1, CHECKS])
-	_line("")
-	_line("[b]%s[/b]" % ("%d check(s) FAILED" % _failures if _failures > 0 else "done"))
-	await _finish(1 if _failures > 0 else 0)
+	_check("the held pack is on disk", _client.store.has(_first_sha(_manifests[PACKS])))
 
 
 func _publish(i: int, key_pair: Dictionary, publish_dir: String) -> GSResult:
