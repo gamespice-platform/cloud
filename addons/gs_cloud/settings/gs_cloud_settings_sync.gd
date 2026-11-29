@@ -1,10 +1,8 @@
 class_name GSCloudSettingsSync
 extends RefCounted
 
-## Keeps the player's content settings (`content-settings/1`) in step with the TMC account: pull on start or login, push on change,
-## a 409 `stale_version` re-merged and retried, and an offline queue that survives a restart. It edits a [GSCloudSettingsResolver].
-## A local edit is a patch (field to value, null to unset) held until it is pushed, so a re-merge replays it over whatever another
-## device wrote instead of overwriting that. Scopes the account cannot hold (`server:addr:...`, a non-numeric server) stay on the device.
+## Keeps the player's content settings (`content-settings/1`) in step with the TMC account: pull on start or login, push on change, a 409 `stale_version` re-merged and retried, and an offline queue that survives a restart. It edits a [GSCloudSettingsResolver].
+## A local edit is a patch (field to value, null to unset) held until pushed, so a re-merge replays it over whatever another device wrote. Scopes the account cannot hold (`server:addr:...`, a non-numeric server) stay on the device.
 ## [member transport] is [code]async (method: int, body: Variant) -> GSResult[/code] answering with the parsed JSON ([GSCloudSettingsHttp.request]).
 
 const CHANNEL := "cloud.settings.sync"

@@ -31,9 +31,7 @@ static func pack_bytes(store: RefCounted, key: String) -> int:
 	return n
 
 
-## Makes room for [param incoming] bytes under [param quota] (0 is unlimited) for [param scope] by dropping its packs, least recently used
-## in that scope first, skipping [param protect] (content keys). A dropped pack that no other scope holds is deleted, and only objects no
-## other pack needs go with it. With [param allow_evict] false nothing is dropped (the background policy stops at its quota instead).
+## Makes room for [param incoming] bytes under [param quota] (0 is unlimited) for [param scope] by dropping its packs, least recently used first, skipping [param protect] (content keys). A dropped pack no other scope holds is deleted, and only objects no other pack needs go with it. With [param allow_evict] false nothing is dropped (the background policy stops at its quota instead).
 ## Succeeds with `{usage, freed, evicted:[keys]}`; fails [code]CODE_QUOTA[/code] without dropping anything when every pack that could go still would not be enough:
 ## the message is for the player and `error.context` carries `actions`, `scope`, `needed`, `limit`, `pinned_bytes`, `in_use_bytes`.
 static func make_room(store: RefCounted, scope: String, quota: int, incoming: int, protect: PackedStringArray = PackedStringArray(), allow_evict: bool = true) -> GSResult:

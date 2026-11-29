@@ -2,13 +2,7 @@ class_name GSCloudSettingsHttp
 extends Node
 
 ## The settings sync's transport: the TMC `content-settings` route over [GSHttp] with the player's bearer token.
-## [codeblock]
-## var http := GSCloudSettingsHttp.new()
-## http.base_url = "https://tmcdev.net"
-## http.token_fn = func() -> String: return my_auth.bearer()
-## add_child(http)
-## sync.transport = http.request
-## [/codeblock]
+## Set [code]base_url[/code] and [code]token_fn[/code], add it as a child, then [code]sync.transport = http.request[/code].
 ## A game or desktop token uses the default path; a hotspot member token uses [code]/api/app/v1/me/content-settings[/code].
 
 @export var base_url: String = ""

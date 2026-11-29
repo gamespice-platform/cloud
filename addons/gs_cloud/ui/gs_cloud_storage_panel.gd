@@ -1,9 +1,7 @@
 class_name GSCloudStoragePanel
 extends VBoxContainer
-## Downloads and storage: one block per scope (all content, this game, this server, others) with usage,
-## a quota bar, the download policy, keep-after-restart, a limit entry and a Clear button, plus a line for
-## background progress. Bind a [GSCloudContentStorage] and call [method refresh]; it rebuilds on `changed`.
-## Text goes through [GSCloudStorageText] (gs-locale when registered).
+## Downloads and storage: one block per scope (all content, this game, this server, others) with usage, a quota bar, the download policy, keep-after-restart, a limit entry and a Clear button, plus a line for background progress.
+## Bind a [GSCloudContentStorage] and call [method refresh]; it rebuilds on `changed`. Text goes through [GSCloudStorageText] (gs-locale when registered).
 
 signal action_requested(action: String, scope: String)
 

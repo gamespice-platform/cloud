@@ -1,24 +1,9 @@
 class_name GSCloudBackgroundJob
 extends Node
 
-## The background-download engine (API 40). Downloads what a game's or server's resolved policy asks for, in the background: capped at
-## `background_bytes_per_sec`, paused or throttled while a match is live, quiet on a metered connection, yielding to any on-demand download,
-## and stopped at the scope quota with a notice (`background` never evicts; `on_join` may, but not what its own run fetched).
-## One job per process. It never mounts, so on web it costs no main-thread mount time; mounting stays lazy.
-##
-## Resumable by construction: [method run] rebuilds the queue from the entries and a pack the store already holds costs nothing; a half-fetched
-## file resumes from its partial. Nothing about the queue is saved.
-##
-## Storage is touched through awaited calls and the downloader's own chunked writes only, never a file probe, so an async storage backend drops in.
-##
-## [codeblock]
-## var job := GSCloudBackgroundJob.new()
-## add_child(job)
-## job.setup(client, resolver)                       # client: GSCloudClient, resolver: GSCloudSettingsResolver
-## job.progress.connect(downloads_panel.update)      # snapshot(), below
-## job.set_playing(true)                             # the game's live-play signal
-## var r := await job.run([{"scope": "game:fc", "game": "fc", "rank": 1, "packs": [{"id": "fc-maps", "version": "1.0.0"}]}])
-## [/codeblock]
+## The background-download engine (API 40). Downloads what a game's or server's resolved policy asks for: capped at `background_bytes_per_sec`, paused or throttled while a match is live, quiet on a metered connection, yielding to on-demand downloads, stopped at the scope quota with a notice (`background` never evicts; `on_join` may, but not what its own run fetched).
+## One job per process; it never mounts. [method run] rebuilds the queue from the entries, a held pack costs nothing and a partial file resumes. Storage is touched only through awaited calls and the downloader's chunked writes.
+## Use: [code]job.setup(client, resolver)[/code], [code]job.progress.connect(panel.update)[/code], [code]job.set_playing(true)[/code], [code]await job.run([{"scope": "game:fc", "game": "fc", "rank": 1, "packs": [{"id": "fc-maps", "version": "1.0.0"}]}])[/code].
 
 const CHANNEL := "cloud.background"
 const _Gate := preload("res://addons/gs_cloud/background/gs_cloud_background_gate.gd")

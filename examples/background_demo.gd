@@ -1,20 +1,8 @@
 extends Control
 
-## Runs [GSCloudBackgroundJob] against a real HTTP server, over a real socket.
-##
-## The selftest injects the fetch step; this demo does not. The job takes a worker
-## from the real [GSCloudClient] pool, so the downloader's chunked writes, its
-## [code]rate_fn[/code] pacing hook and the store commit all run for real.
-##
-## 1. Publishes three packs and serves them.
-## 2. Runs the job under a bytes-per-second cap and checks the packs land, the
-##    cap held the run to at least the time the bytes need, and progress fired.
-## 3. Runs again and checks nothing is fetched twice.
-## 4. Runs with the player in a match (pause) and checks nothing moves until play ends.
-##
-## [codeblock]
-## godot --headless --path . res://examples/background_demo.tscn
-## [/codeblock]
+## Runs [GSCloudBackgroundJob] against a real HTTP server, over a real socket; the selftest injects the fetch step, this demo does not. The job takes a worker from the real [GSCloudClient] pool, so the chunked writes, [code]rate_fn[/code] pacing and the store commit run for real.
+## Publishes three packs and serves them; runs under a bytes-per-second cap and checks the packs land, the cap held the run to the time the bytes need and progress fired; runs again and checks nothing is fetched twice; runs with the player in a match (pause) and checks nothing moves until play ends.
+## Run: [code]godot --headless --path . res://examples/background_demo.tscn[/code]
 
 const TestServer := preload("res://examples/http_test_server.gd")
 const WORK := "user://gs_cloud_background_demo"

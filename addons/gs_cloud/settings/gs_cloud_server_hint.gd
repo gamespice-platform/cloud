@@ -1,8 +1,7 @@
 class_name GSCloudServerHint
 extends RefCounted
 
-## A game server's suggestion for how its content downloads, read from its join handshake or config (layer 4 of the settings).
-## It carries only traffic fields; the player's layers outrank it and it can only lower what would otherwise download.
+## A game server's suggestion for how its content downloads, read from its join handshake or config (layer 4 of the settings). It carries only traffic fields; the player's layers outrank it and it can only lower what would otherwise download.
 ## [method apply] returns what was taken and what was ignored, and [method refused] names the hinted fields the player's limits turned down,
 ## so a screen can say the server asked for more traffic than the platform allows.
 

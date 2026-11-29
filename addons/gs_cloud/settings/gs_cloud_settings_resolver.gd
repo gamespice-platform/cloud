@@ -6,7 +6,6 @@ extends RefCounted
 ## A server hint can only ask for less client traffic than the layers below it; hints on quota or keep-after-restart are ignored.
 
 const _Settings := preload("gs_cloud_content_settings.gd")
-const CHANNEL := "cloud.settings"
 const _RANKS: Dictionary = {
 	"policy": ["lazy", "on_join", "background"],
 	"background_while_playing": ["pause", "throttle", "full"],

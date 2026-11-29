@@ -1,7 +1,6 @@
 # Content settings sync and the storage panel
 
-How the player's download settings reach the TMC account and back, and the screen that edits them. The settings model is in
-[content-storage.md](content-storage.md); this is the client side.
+How the player's download settings reach the TMC account and back, and the screen that edits them. The settings model is in [content-storage.md](content-storage.md); this is the client side.
 
 ## Pieces
 
@@ -38,10 +37,8 @@ var panel := GSCloudStoragePanel.new(); add_child(panel); panel.bind(client.cont
 
 ## Units
 
-`GSBytes` and the website's `bytes.ts` use binary units (KB = KiB = 1024) and agree on `examples/fixtures/bytes_parity.json`
-(checked by `examples/bytes_parity_selftest.tscn`; the same table, byte for byte, passes `ParseBytes` in website-city `src/types/bytes_parity.json`).
-Fractions round half up (`0.3KB` = 307), a bare or `B` fraction, `1e3`, `1_000`, `1 2GB` and a sign are refused naming the field. Change one
-side and the table in both repos together.
+`GSBytes` and the website's `bytes.ts` use binary units (KB = KiB = 1024) and agree on `examples/fixtures/bytes_parity.json` (checked by `examples/bytes_parity_selftest.tscn`; the same table, byte for byte, passes `ParseBytes` in website-city `src/types/bytes_parity.json`). Fractions round half up (`0.3KB` = 307), a bare or `B` fraction, `1e3`, `1_000`, `1 2GB` and a sign are refused naming the field. Change one side and the table in both repos together.
+
 `GSCloudConfig` accepts sizes such as `4GB` for `cache_bytes`, `mobile_cache_bytes`, `throttle_bytes_per_sec` and `prefetch_max_bytes` from file, env and CLI.
 
 ## Tests
