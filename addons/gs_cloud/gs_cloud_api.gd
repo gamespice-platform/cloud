@@ -84,5 +84,7 @@ extends RefCounted
 # 41: setting gs_cloud/warm/unlisted ("lazy" default, "background" = before): with a warm list the unlisted scripts are
 #     not compiled behind the cover but at first use (GSCloudSliceLoader.unlisted / load_unlisted); the class prewarm
 #     takes only listed classes; GSCloudSliceLoader.code_only, and named_class_scripts skips comments and strings. Additive.
-const LEVEL := 41
+# 42: the shared warm-list recorder, addons/gs_cloud/warm/gs_cloud_warm_record.tscn (`-- [--scene S] [--out warm.txt]`; client scene
+#     from game.yml `client_scene` else the main scene; prints `WARM_LIST` lines without --out), moved out of FC. Additive.
+const LEVEL := 42
 const OLDEST := 1
