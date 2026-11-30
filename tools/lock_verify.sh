@@ -8,7 +8,7 @@
 # A source lock (source.lock.json, publish_pack.sh --source-lock) also carries "source_files": every file's sha256. Then each
 # pack's manifest must list exactly those paths and hashes; --tree DIR (default .) must hold each file with that sha256 (a byte
 # check of the tracked tree against the lock); --fetch DIR downloads every file by hash into DIR/<path> and verifies it (restores
-# the tree from the CDN alone). docs/source-lock.md.
+# the tree from the CDN alone), except a path git tracks in DIR: the checkout is newer than a lock nobody republished. docs/source-lock.md.
 # 403, 429, 5xx and no reply are retried with exponential backoff (LOCK_VERIFY_TRIES=5, LOCK_VERIFY_BACKOFF=0.5 s, Retry-After honoured);
 # what stays throttled is reported as 'rate limited', never as 'missing'. Exit 0 all good, 1 any mismatch or missing object, 2 usage.
 set -euo pipefail
@@ -38,7 +38,11 @@ bases = [base] if base else ([doc["origin"]] if doc.get("origin") else []) + lis
 bases = [b.rstrip("/") for b in bases]
 if not bases: sys.exit("lock_verify: the lock names no origin; pass --cdn or --from")
 
-import os, time
+import os, subprocess, time
+def tracked(d):
+    # The paths git tracks under d, relative to d; empty outside a work tree. --fetch never overwrites them.
+    r = subprocess.run(["git", "-C", d, "ls-files", "-z"], capture_output=True)
+    return set(p for p in r.stdout.decode("utf-8", "surrogateescape").split("\0") if p) if r.returncode == 0 else set()
 VER = "2"
 UA = {"User-Agent": "gs-cloud-lock-verify/" + VER}  # the CDN answers Python's default urllib UA with 403
 TRIES = int(os.environ.get("LOCK_VERIFY_TRIES", "5")); BACKOFF = float(os.environ.get("LOCK_VERIFY_BACKOFF", "0.5"))
@@ -113,13 +117,15 @@ for p in doc["packs"]:
             if off: errs.append("%d file(s) of %s differ from the lock (first: %s)" % (len(off), tree, off[0]))
         if fetch:
             nf = 0
+            kept = tracked(fetch)
             for k, sha in sorted(sf.items()):
                 dest = os.path.normpath(os.path.join(fetch, k))
                 if not dest.startswith(os.path.normpath(fetch) + os.sep): errs.append("unsafe path %s" % k); continue
+                if k in kept: continue
                 st, data, _ = req("%s/%s/%s/objects/%s/%s" % (b, pid, ver, sha[:2], sha))
                 if st != 200 or hashlib.sha256(data).hexdigest() != sha: errs.append("fetch of %s failed (%s)" % (k, st or "no reply")); continue
                 os.makedirs(os.path.dirname(dest), exist_ok=True); open(dest, "wb").write(data); nf += 1
-            print("fetched %d/%d files of %s into %s" % (nf, len(sf), pid, fetch))
+            print("fetched %d/%d files of %s into %s (%d tracked by git, kept)" % (nf, len(sf) - len(kept & sf.keys()), pid, fetch, len(kept & sf.keys())))
     if lim: errs.append("%d object(s) could not be checked: rate limited or blocked (403/429/5xx) after %d tries, not known missing" % (lim, TRIES))
     if gone: errs.append("%d object(s) missing" % gone)
     if wrong: errs.append("%d object(s) with the wrong %s" % (wrong, "bytes" if deep else "size"))

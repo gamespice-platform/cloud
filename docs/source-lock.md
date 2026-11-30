@@ -16,6 +16,8 @@ A normal pack lock (content.lock.json) pins the transformed store output: import
 
 lock_verify also requires manifest paths and hashes to equal `source_files`.
 
+`--fetch` skips every path git tracks in DIR: CI restores the untracked binaries into a fresh checkout, and a tracked file edited since the source pack was published stays as committed (a scratch dir outside git gets every file).
+
 ## Coverage
 
     python3 tools/lock_cover.py REPO [--lock FILE]
