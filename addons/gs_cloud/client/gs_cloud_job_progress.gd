@@ -4,6 +4,8 @@ extends RefCounted
 ## One progress model for a download job made of many packs (a game, its weapons, forty map packs).
 ## Totals are registered up front from the manifests; progress is SET, never added, so a retried or
 ## repeated report cannot count a byte twice and a lower report cannot move the bar back.
+## Every change is also reported to GameSpice Core's [GSLoadProgress] ([constant GSLoadProgress.DOWNLOAD] in bytes, then
+## [constant GSLoadProgress.CONTENT] in packs while unpacking), so a cover and a busy bar with no client bound show real progress.
 
 signal changed(snapshot: Dictionary)
 
@@ -66,6 +68,8 @@ func finish_pack(key: String) -> void:
 ## The job is over: whatever did not finish stays at what it reached, and the last snapshot says so.
 func finish_all() -> void:
 	changed.emit(snapshot())
+	GSLoadProgress.finish(GSLoadProgress.DOWNLOAD)
+	GSLoadProgress.finish(GSLoadProgress.CONTENT)
 
 
 ## Switches the job from downloading to unpacking (mounting): the bytes stay where they reached, [method snapshot] says "unpack" with a count of [param total] packs (default every registered pack).
@@ -157,12 +161,24 @@ func _rate() -> float:
 
 func _touch() -> void:
 	var s := snapshot_basic()
+	_report_progress(s)
 	var ms: int = now_ms.call()
 	_samples.append([ms, s])
 	var cutoff := ms - int(RATE_WINDOW_SEC * 1000.0)
 	while _samples.size() > 2 and (int(_samples[1][0]) < cutoff or _samples.size() > 256):
 		_samples.pop_front()
 	changed.emit(snapshot())
+
+
+func _report_progress(done_bytes: int) -> void:
+	if _unpacking:
+		GSLoadProgress.finish(GSLoadProgress.DOWNLOAD)
+		GSLoadProgress.report(GSLoadProgress.CONTENT, _unpack_done, _unpack_total)
+		return
+	var total := 0
+	for key in _order:
+		total += int((_packs[key] as Dictionary)["total_bytes"])
+	GSLoadProgress.report(GSLoadProgress.DOWNLOAD, done_bytes, total)
 
 
 func snapshot_basic() -> int:

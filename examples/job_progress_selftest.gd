@@ -3,7 +3,7 @@ extends Node
 ## GSCloudJobProgress: the aggregate maths of a many-pack job, on a fake clock.
 ## Run: godot --headless --path . res://examples/job_progress_selftest.tscn
 
-const CHECKS := 35
+const CHECKS := 38
 const SECTIONS := 6
 
 var _failures := 0
@@ -15,6 +15,7 @@ var _t := 0
 
 func _ready() -> void:
 	GSLog.set_level(GSLog.Level.ERROR)
+	GSLoadProgress.reset()
 	_totals()
 	_partial()
 	_parallel()
@@ -61,6 +62,8 @@ func _partial() -> void:
 	j.set_pack_done("a", 150, 1)
 	var s := j.snapshot()
 	_check("a quarter of the first pack is 15 percent of the job", is_equal_approx(s["fraction"], 0.15) and s["done_bytes"] == 150)
+	_check("and GSLoadProgress shows the download in bytes", GSLoadProgress.stage() == GSLoadProgress.DOWNLOAD
+		and GSLoadProgress.done() == 150 and GSLoadProgress.total() == 1000, str(GSLoadProgress.describe()))
 	j.finish_pack("a")
 	s = j.snapshot()
 	_check("finishing a pack credits all its bytes", s["done_bytes"] == 600 and s["done_packs"] == 1 and s["done_files"] == 6)
@@ -155,6 +158,8 @@ func _unpack() -> void:
 	j.note_unpacked()
 	s = j.snapshot()
 	_check("each mount ticks the count", s["unpack_done"] == 1)
+	_check("GSLoadProgress moves from the download to the unpack count", GSLoadProgress.total(GSLoadProgress.DOWNLOAD) == 0
+		and GSLoadProgress.done(GSLoadProgress.CONTENT) == 1 and GSLoadProgress.total(GSLoadProgress.CONTENT) == 2, str(GSLoadProgress.describe()))
 	_check("the byte fraction does not move", float(s["done_bytes"]) / float(s["total_bytes"]) == before)
 	j.note_unpacked()
 	j.note_unpacked()
@@ -163,6 +168,9 @@ func _unpack() -> void:
 	k.add_pack("a", 100, 1)
 	k.begin_unpack(5)
 	_check("an explicit total is honoured", k.snapshot()["unpack_total"] == 5)
+	k.finish_all()
+	_check("finish_all ends both GSLoadProgress stages", not GSLoadProgress.active(), str(GSLoadProgress.describe()))
+	GSLoadProgress.reset()
 	_end()
 
 

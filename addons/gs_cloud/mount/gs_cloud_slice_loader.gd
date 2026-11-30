@@ -13,6 +13,10 @@ var budget_msec: int = 16
 ## for [method load_rest] to finish at a small per-frame cost once the cover is down.
 var deadline_msec: int = 0
 
+## When set, [method load_all] reports each resource to [GSLoadProgress] under this stage and finishes it at the end, so the
+## busy bar and the cover show "N of M" with no code in the game.
+var stage: StringName = &""
+
 ## Paths [method load_all] left unloaded because [member deadline_msec] ran out.
 var remaining: PackedStringArray = PackedStringArray()
 
@@ -49,6 +53,13 @@ const SLOWEST_KEPT := 8
 ## the platform can); a browser without threads loads on the main thread, a slice per frame.
 ## Returns success(count) or the first failing path.
 func load_all(tree: SceneTree, paths: PackedStringArray, threaded: bool = GSPlatform.has_threads()) -> GSResult:
+	var res: GSResult = await _load_all(tree, paths, threaded)
+	if stage != &"":
+		GSLoadProgress.finish(stage)
+	return res
+
+
+func _load_all(tree: SceneTree, paths: PackedStringArray, threaded: bool) -> GSResult:
 	frames_yielded = 0
 	loaded.clear()
 	slowest.clear()
@@ -81,6 +92,8 @@ func load_all(tree: SceneTree, paths: PackedStringArray, threaded: bool = GSPlat
 		in_slice += 1
 		peak_per_frame = maxi(peak_per_frame, in_slice)
 		progress.emit(done, total, path)
+		if stage != &"":
+			GSLoadProgress.report(stage, done, total)
 
 		var spent := Time.get_ticks_msec() - slice_start
 		peak_frame_msec = maxi(peak_frame_msec, spent)
@@ -156,6 +169,8 @@ func _load_threaded(tree: SceneTree, paths: PackedStringArray) -> GSResult:
 					loaded.append(ResourceLoader.load_threaded_get(path))
 					done += 1
 					progress.emit(done, paths.size(), path)
+					if stage != &"":
+						GSLoadProgress.report(stage, done, paths.size())
 				_:
 					return GSResult.fail(GSError.CODE_IO, "could not load a resource", path)
 

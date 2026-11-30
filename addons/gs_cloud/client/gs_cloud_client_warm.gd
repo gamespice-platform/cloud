@@ -108,6 +108,7 @@ static func warm_content(c: Node, tree: SceneTree, keys: PackedStringArray, forc
 	# Under the cover the frame can be long (it only animates a bar); the default 16 ms yields twice as often for nothing.
 	loader.budget_msec = int(ProjectSettings.get_setting(SET_BUDGET, 40))
 	loader.deadline_msec = int(ProjectSettings.get_setting(SET_BLOCKING, 0))
+	loader.stage = GSLoadProgress.CONTENT
 	var res := await loader.load_all(tree, order, false)
 	var lazy := str(ProjectSettings.get_setting(SET_UNLISTED, "lazy")) != "background"
 	if res.ok:
