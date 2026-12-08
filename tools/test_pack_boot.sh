@@ -93,6 +93,24 @@ rc=$?
 [ $rc -eq 1 ] && grep -q '^pack_boot: FAIL .*built into game/builtin_broken.tscn' "$TMP/builtin.log" \
     && ok "a broken script built into a scene is refused and named" || { fail "a broken built-in script gave exit $rc"; grep '^pack_boot' "$TMP/builtin.log"; }
 
+# A class_name in a pack script is refused and named (a mounted pack registers no global class: Airdrift 0.1.46).
+python3 -I - "$TMP/nonet" "$TMP/named" <<'PY'
+import hashlib, json, os, shutil, sys
+src, dst = sys.argv[1], sys.argv[2]
+shutil.copytree(src, dst)
+m = json.load(open(os.path.join(dst, "manifest.json")))
+b = b"class_name PackBootNamed\nextends Node\n"
+sha = hashlib.sha256(b).hexdigest()
+os.makedirs(os.path.join(dst, "objects", sha[:2]), exist_ok=True)
+open(os.path.join(dst, "objects", sha[:2], sha), "wb").write(b)
+m["files"].append({"path": "game/named_class.gd", "sha256": sha, "size": len(b)})
+json.dump(m, open(os.path.join(dst, "manifest.json"), "w"))
+PY
+bash "$HERE/tools/pack_boot_test.sh" "$TMP/named" "$LOCK" >"$TMP/named.log" 2>&1
+rc=$?
+[ $rc -eq 1 ] && grep -q '^pack_boot: FAIL game/named_class.gd declares a class_name' "$TMP/named.log" \
+    && ok "a class_name in a pack script is refused and named" || { fail "a class_name script gave exit $rc (want 1)"; grep '^pack_boot' "$TMP/named.log"; }
+
 # Two runs at once on one host (two publishes, a sweep beside a publish) each run their own probe.
 bash "$HERE/tools/pack_boot_test.sh" "$TMP/nonet" "$LOCK" >"$TMP/c1.log" 2>&1 & c1=$!
 bash "$HERE/tools/pack_boot_test.sh" "$TMP/bad" "$LOCK" >"$TMP/c2.log" 2>&1; r2=$?

@@ -102,7 +102,12 @@ func _mount(out: String, prefix: String, files: Array, view: String) -> Dictiona
 
 
 func _check_scripts(scripts: PackedStringArray, prefix: String) -> void:
+	var named := RegEx.create_from_string("(?m)^class_name\\s+\\w+")
 	for path in scripts:
+		# A mounted pack's global classes are not registered in the host, so any script naming one by class_name
+		# fails at the first use of the name (Airdrift 0.1.46: AirdriftMapErrorCover). Preload the file by path instead.
+		if named.search(FileAccess.get_file_as_string(path)) != null:
+			_fail("%s declares a class_name; a mounted pack does not register it (preload the file by path into a const instead)" % path.replace(prefix + "/", ""))
 		var s := load(path) as GDScript
 		if s == null or not s.can_instantiate():
 			_fail("%s does not compile against the host's addons: %s" % [path, _first_error(path, prefix)])
