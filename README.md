@@ -4,10 +4,15 @@ Runtime content delivery for Godot 4.7+. A server hands a client a manifest. The
 
 A GameSpice addon under the MIT licence, built with Claude Code. Three offline headless demos test it: `sync_demo`, `http_demo` and `store_demo` in `examples/`. The games in [Zee's Games](https://zeesgames.com) are built on the GameSpice addons and run on live servers, so content delivery is used in real play.
 
-## Install
+## Install / Getting started
 
 1. Copy `addons/gs_core/` and `addons/gs_cloud/` into your project.
 2. Enable both in *Project > Project Settings > Plugins*.
+
+```bash
+git clone https://github.com/gamespice-platform/cloud
+cp -r cloud/addons/gs_cloud your-project/addons/   # then enable the plugin
+```
 
 ## Use
 
