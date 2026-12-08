@@ -356,3 +356,17 @@ if [ -n "${BOOTLOCK:-}" ]; then
     [ $brc -ne 1 ] || { echo "publish_pack: THE UPLOADED VERSION DOES NOT BOOT (above), though the pre-upload build did: its source changed during the publish. Do not point servers at it; publish a fixed version." >&2; exit 1; }
     [ $brc -eq 0 ] || { echo "publish_pack: the upload went through, but the boot gate could not judge the uploaded version (exit $brc, above): fetch it (tools/pack_fetch.py) and boot it with tools/pack_boot_test.sh before pointing servers at it." >&2; exit 2; }
 fi
+
+# A publish is not done until the published artifact is judged: gs-bootstrap tools/prod_smoke.py gate waits for the CDN to serve the
+# version just uploaded, then runs the real shell in a browser (games and map packs), scans the console, and checks the served version
+# is not behind the known-good one nor behind an unshipped fix. Red exits 1 loudly. PROD_SMOKE_CMD points at another script (tests).
+if [ -z "$SRCLOCK" ]; then
+    SMOKE=${PROD_SMOKE_CMD:-$HERE/../gs-bootstrap/tools/prod_smoke.py}
+    [ -f "$SMOKE" ] || { echo "publish_pack: PUBLISH NOT VERIFIED: $SMOKE not found (gs-bootstrap beside gs-cloud, or PROD_SMOKE_CMD); the upload went through" >&2; exit 1; }
+    PID=""; PVER=""; for ((i=0; i<${#ARGS[@]}; i++)); do
+        [ "${ARGS[i]}" = --id ] && PID="${ARGS[i+1]}"; [ "${ARGS[i]}" = --version ] && PVER="${ARGS[i+1]}"
+    done
+    [ -n "$PID" ] || { echo "publish_pack: PUBLISH NOT VERIFIED: no --id to check" >&2; exit 1; }
+    python3 "$SMOKE" gate --id "$PID" ${PVER:+--expect "$PVER"} \
+        || { echo "publish_pack: $PID ${PVER:-} is uploaded but prod_smoke is RED (above); the publish is NOT done" >&2; exit 1; }
+fi

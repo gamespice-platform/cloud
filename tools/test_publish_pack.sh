@@ -18,6 +18,12 @@ export GS_SITE="http://127.0.0.1:$(sed 's/PORT=//' "$W/port")"
 mkdir -p "$W/src/sub"; echo one > "$W/src/a.txt"; echo two > "$W/src/sub/b.txt"; echo big > "$W/src/c.txt"
 echo '[{"paths": [""], "licence": "CC0-1.0", "author": "Tester", "url": "https://example.com"}]' > "$W/src/licence.json"
 cd "$W"
+# The smoke gate at the end of publish_pack.sh judges the CDN; the mock site has none, so the default checks run with a green stub.
+printf 'import os, sys
+open(sys.argv[0].rsplit("/", 1)[0] + "/gatelog", "a").write("gate " + " ".join(sys.argv[1:]) + "\\n")
+sys.exit(int(os.environ.get("STUB_RC", "0")))
+' > "$W/smoke_stub.py"
+export PROD_SMOKE_CMD="$W/smoke_stub.py"
 pub() { GS_CLI_TOKEN="${TOK:-secret}" "$HERE/publish_pack.sh" --source "$W/src" --id demo --lock "$W/content.lock.json" "$@" > "$W/out" 2>&1; }
 pub --version 1.0.0 --into .stores/x --kind store --lock-optional
 chk "first publish exits 0" "[ $? -eq 0 ]"
@@ -242,5 +248,12 @@ fi
 chk "ps1 re-imports a stale class cache" "grep -q 'LastWriteTime -gt' '$HERE/publish_pack.ps1'"
 python3 -I "$HERE/test_check_valve_files.py" >/dev/null 2>&1
 chk "check_valve_files unit tests" "[ $? -eq 0 ]"
+# smoke gate: green stub passes with id and version; a red stub fails the publish loudly; a missing script fails
+echo gate1 > src/c.txt
+pub --version 1.2.0 --lock-optional; chk "gate green: publish exits 0 and gate got --id demo --expect 1.2.0" "[ \$? -eq 0 ] && grep -q 'gate gate --id demo --expect 1.2.0' gatelog"
+echo gate2 > src/c.txt
+STUB_RC=1 pub --version 1.3.0 --lock-optional; chk "gate red: publish exits 1 and says NOT done" "[ \$? -eq 1 ] && grep -q 'smoke is RED\|prod_smoke is RED' out"
+echo gate3 > src/c.txt
+PROD_SMOKE_CMD="$W/nosuch.py" pub --version 1.4.0 --lock-optional; chk "gate missing script: exit 1, NOT VERIFIED" "[ \$? -eq 1 ] && grep -q 'PUBLISH NOT VERIFIED' out"
 echo "publish_pack tests: $PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]
