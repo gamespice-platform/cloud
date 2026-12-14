@@ -62,6 +62,9 @@ var _running: bool = false
 ## Workers that have drained the queue and returned, this sync.
 var _workers_finished: int = 0
 
+## Bumped per [method sync], so a [method _watch_sync] left over from the last one stops.
+var _sync_seq: int = 0
+
 # Progress accounting.
 var _total_bytes: int = 0
 var _done_bytes: int = 0
@@ -113,6 +116,8 @@ func _ensure_http() -> void:
 		# what is worth retrying against the same URL. Two layers of retry
 		# multiply into a very long wait before failover happens.
 		_http.max_retries = 1
+		# set(), not a field: GameSpice Core before API 63 has no stall watchdog and must still parse this.
+		_http.set(&"stall_timeout_sec", config.stall_timeout_sec) # perf-lint: allow dynamic_call once per node, Core < 63 has no field
 	add_child(_http)
 
 
@@ -161,6 +166,7 @@ func sync(
 
 	_total_files = todo.size()
 	_started_ms = Time.get_ticks_msec()
+	_sync_seq += 1
 
 	GSLog.info(
 		CHANNEL,
@@ -180,6 +186,8 @@ func sync(
 		})
 		sync_finished.emit(done)
 		return done
+
+	_watch_sync(_sync_seq, manifest.key())
 
 	# The bundle (one request, CPU-bound unpack) and the objects too big for it share the join's time:
 	# the big ones download while the bundle unpacks.
@@ -322,21 +330,43 @@ func sync(
 		# in user:// and this run reads them from there; only a tab closed within that second loses them.
 		_flush_after_sync(manifest.key())
 
-	GSLog.info(
-		CHANNEL,
-		"sync finished" if outcome.ok else "sync failed",
-		{
-			"content": manifest.key(),
-			"fetched": fetched,
-			"failed": _failed_files,
-			"bytes": GSPaths.format_bytes(_done_bytes),
-			"seconds": "%.1f" % (float(Time.get_ticks_msec() - _started_ms) / 1000.0),
-		}
-	)
+	var finish_fields := {
+		"content": manifest.key(),
+		"fetched": fetched,
+		"failed": _failed_files,
+		"bytes": GSPaths.format_bytes(_done_bytes),
+		"seconds": "%.1f" % (float(Time.get_ticks_msec() - _started_ms) / 1000.0),
+	}
+	if not outcome.ok:
+		finish_fields["why"] = str(outcome.error)
+	GSLog.info(CHANNEL, "sync finished" if outcome.ok else "sync failed", finish_fields)
 
 	_emit_progress(true)
 	sync_finished.emit(outcome)
 	return outcome
+
+
+## Logs "sync waiting" while sync [param seq] goes a stall window ([member GSCloudConfig.stall_timeout_sec], else 10 s) with no
+## new bytes, naming the requests that hold a slot, so a hang reads as a URL and an age instead of a log that just stops.
+func _watch_sync(seq: int, content: String) -> void:
+	var every: float = config.stall_timeout_sec if config.stall_timeout_sec > 0.0 else 10.0
+	var last_bytes: int = _done_bytes
+	while is_inside_tree():
+		await get_tree().create_timer(every, true, false, true).timeout # perf-lint: allow singleton_lookup once per window
+		if not _running or seq != _sync_seq:
+			return
+		if _done_bytes != last_bytes:
+			last_bytes = _done_bytes
+			continue
+		var pending: Array[Dictionary] = [] # perf-lint: allow alloc only on a stalled window
+		for s in sources:
+			if s is GSCloudSourceHttp:
+				pending.append((s as GSCloudSourceHttp).describe_pending())
+		GSLog.info(CHANNEL, "sync waiting", { # perf-lint: allow alloc only on a stalled window
+			"content": content, "files_done": _done_files, "of": _total_files, "bytes": GSPaths.format_bytes(_done_bytes),
+			"seconds": "%.1f" % (float(Time.get_ticks_msec() - _started_ms) / 1000.0), # perf-lint: allow string_build log line
+			"active": _active_files, "workers_done": _workers_finished, "pending": pending,
+		})
 
 
 ## Starts a worker pool over [param files] (largest first) and returns how many workers it started.

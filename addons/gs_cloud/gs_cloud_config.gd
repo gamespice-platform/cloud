@@ -110,6 +110,12 @@ var limit_hint: String = ""
 ## 200 MB pack over a slow link becomes an infinite retry loop.
 @export_range(10.0, 3600.0, 10.0) var file_timeout_sec: float = 600.0
 
+## Cancel a download that has received no bytes for this many seconds, then retry or fail it; 0 disables (API 45).
+## [member file_timeout_sec] covers a whole file, so a connection that stops mid-file otherwise hangs for all of it:
+## a Windows Fatal Contact client froze a map change on a bundle that stopped flowing. Reset by every byte that arrives.
+## The same window paces the downloader's "sync waiting" lines, which name what it is still waiting for.
+@export_range(0.0, 600.0, 1.0, "or_greater") var stall_timeout_sec: float = 30.0
+
 @export_group("Mirrors and prefetch")
 
 ## URL of the site's signed mirror list (`<game origin>/content/mirrors.json`); "" = none (API 13).

@@ -181,6 +181,8 @@ func start() -> GSResult:
 	_object_http = GSHttp.new()
 	_object_http.name = "ObjectHttp"
 	_object_http.timeout_sec = config.file_timeout_sec
+	# set(), not a field: GameSpice Core before API 63 has no stall watchdog and must still parse this.
+	_object_http.set(&"stall_timeout_sec", config.stall_timeout_sec)
 	_object_http.max_response_bytes = 0
 	add_child(_object_http)
 

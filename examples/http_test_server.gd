@@ -27,6 +27,7 @@ extends Node
 ## srv.corrupt_paths.append("/objects/ab/abcd…")   # serves wrong bytes
 ## srv.fail_paths.append("/objects/cd/cdef…")      # serves 500
 ## srv.support_ranges = false                       # ignores Range, replies 200
+## srv.stall_paths["/objects/ef/ef01…"] = 1          # half the body, then silence
 ## [/codeblock]
 
 ## Directory served as the document root. A Godot path — [code]user://[/code] is fine.
@@ -51,6 +52,13 @@ var throttle_retry_after: int = -1
 ## Request path -> how many more times to answer it 503 before serving it.
 var unavailable_paths: Dictionary = {}
 
+## Request path -> how many more GETs of it to stall: the headers and half the body are sent,
+## then the connection stays open and silent, the way the owner's map change stopped mid-bundle.
+var stall_paths: Dictionary = {}
+
+## Paths stalled so far, in order, one entry per stalled GET.
+var stalled: PackedStringArray = PackedStringArray()
+
 ## Request paths answered with the right length of the wrong bytes.
 ##
 ## The interesting failure, because it is the one that gets past the transfer
@@ -70,6 +78,7 @@ var bytes_sent: int = 0
 var _server: TCPServer = null
 var _clients: Array[Dictionary] = []
 var _reply := PackedByteArray()
+var _hold: bool = false
 
 
 ## Binds and starts accepting. Returns a [GSResult] carrying the bound port.
@@ -156,9 +165,12 @@ func _pump(c: Dictionary) -> bool:
 		return true
 
 	_reply = PackedByteArray()
+	_hold = false
 	_respond(peer, text)
 	c["out"] = _reply
 	c["pos"] = 0
+	if _hold:
+		c["hold"] = true
 	return _drain(c)
 
 
@@ -176,6 +188,8 @@ func _drain(c: Dictionary) -> bool:
 		pos += sent
 	c["pos"] = pos
 	if pos >= out.size():
+		if c.has("hold"):
+			return true # A stalled reply: keep the socket open and say nothing more.
 		peer.disconnect_from_host()
 		return false
 	return true
@@ -258,6 +272,21 @@ func _respond(peer: StreamPeerTCP, request: String) -> void:
 		return
 
 	_send(peer, status, reason, body, extra)
+	if method == "GET":
+		_stall_if_asked(path, body.size())
+
+
+## Cuts the reply just built to half its body and holds the socket open when [member stall_paths] asks.
+## Content-Length still promises the whole body; only half of it ever arrives.
+func _stall_if_asked(path: String, body_size: int) -> void:
+	if int(stall_paths.get(path, 0)) <= 0:
+		return
+	stall_paths[path] = int(stall_paths[path]) - 1
+	stalled.append(path)
+	var cut := body_size - body_size / 2
+	_reply.resize(_reply.size() - cut)
+	bytes_sent -= cut
+	_hold = true
 
 
 ## The status an injected fault answers [param path] with, or 0; a 429 or 503 spends one of its count.

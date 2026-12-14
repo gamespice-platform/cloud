@@ -90,21 +90,47 @@ var _unpack_fields := {}
 ## base -> {fails, until_ms}. Per base, so one dead mirror never trips the source breaker.
 var _base_health: Dictionary = {}
 
+## url -> {from, since_ms, queued_ms} for each request holding a slot ([method describe_pending]).
+var _pending: Dictionary[String, Dictionary] = {}
+
 
 ## One HTTP download, waiting for a free slot first so packs downloading side by side never overrun the pool.
+## Every path that takes a slot gives it back: a request that cannot start fails rather than waiting on a node
+## that is gone, and a stalled one ends through [member GSHttp.stall_timeout_sec].
 func download(url: String, dest: String, from: int, extra_headers: Dictionary = {}) -> GSResult:
+	var queued_ms: int = Time.get_ticks_msec()
 	while _active_requests >= max_in_flight:
 		await _slot_freed
 	_active_requests += 1
+	_pending[url] = {"from": from, "since_ms": Time.get_ticks_msec(), "queued_ms": Time.get_ticks_msec() - queued_ms} # perf-lint: allow alloc one per request
 	var res: GSResult
 	if url.begins_with("file://"):
 		# HTTPRequest cannot open file:// ("Error parsing URL"): a content url naming a local directory is copied.
 		res = _copy_local(url.trim_prefix("file://"), dest)
+	elif not is_instance_valid(http) or not http.is_inside_tree():
+		res = GSResult.fail(GSError.CODE_STATE, "The HTTP client is gone.", "a download started after its node left the tree")
 	else:
 		res = await http.download_to_file(url, dest, from, extra_headers)
+	_pending.erase(url)
 	_active_requests -= 1
 	_slot_freed.emit()
 	return res
+
+
+## The requests holding a slot now, for a log line about a sync that is waiting:
+## [code][{url, from, waited_sec, queued_sec}][/code] plus the slot count. Built only when asked.
+func describe_pending() -> Dictionary: # perf-lint: allow untyped_array a log record
+	var now: int = Time.get_ticks_msec()
+	var out: Array[Dictionary] = []
+	for url: String in _pending:
+		var p: Dictionary = _pending[url] # perf-lint: allow untyped_array a log record
+		out.append({ # perf-lint: allow alloc only when a sync is waiting
+			"url": url.get_file(),
+			"from": int(p["from"]),
+			"waited_sec": snappedf(float(now - int(p["since_ms"])) / 1000.0, 0.1),
+			"queued_sec": snappedf(float(int(p["queued_ms"])) / 1000.0, 0.1),
+		})
+	return {"slots": _active_requests, "max": max_in_flight, "requests": out}
 
 
 ## [method download] that waits out a 429 or 5xx (Retry-After first, else exponential backoff with

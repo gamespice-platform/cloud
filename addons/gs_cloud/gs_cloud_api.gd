@@ -91,5 +91,8 @@ extends RefCounted
 #     Needs GameSpice Core API 57 (GSLoadProgress). Additive.
 # 44: `GSCloudPackSwitch.installed(id, arg)`: whether a default-installed (`!`) suggested pack is in use on this device (argument,
 #     device-file off id, test force), the shared answer FC and Playlot ask before using a CDN pack's content. Additive.
-const LEVEL := 44
+# 45: `GSCloudConfig.stall_timeout_sec` (30 s, 0 = off): a download with no bytes for that long is cancelled, then retried or failed;
+#     "sync failed" carries `why`, "sync waiting" names the pending requests, `GSCloudSourceHttp.describe_pending()`.
+#     Needs GameSpice Core API 63 (GSHttp.stall_timeout_sec); older cores parse and run with no watchdog. Additive.
+const LEVEL := 45
 const OLDEST := 1
