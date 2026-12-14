@@ -89,5 +89,7 @@ extends RefCounted
 # 43: real loading progress. A content job (GSCloudJobProgress) reports GSLoadProgress (download in bytes, then unpack in packs), and
 #     GSCloudSliceLoader.stage reports each resource of load_all (the script warm under the cover uses "content").
 #     Needs GameSpice Core API 57 (GSLoadProgress). Additive.
-const LEVEL := 43
+# 44: `GSCloudPackSwitch.installed(id, arg)`: whether a default-installed (`!`) suggested pack is in use on this device (argument,
+#     device-file off id, test force), the shared answer FC and Playlot ask before using a CDN pack's content. Additive.
+const LEVEL := 44
 const OLDEST := 1
