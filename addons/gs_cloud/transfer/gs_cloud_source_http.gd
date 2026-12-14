@@ -78,6 +78,14 @@ const BASE_FAILURES_BEFORE_DEMOTION := 2
 ## Bounds of one unpack slice between yields to the frame loop (see [method unpack_slice_budget]).
 const UNPACK_SLICE_MIN_MS := 24
 const UNPACK_SLICE_MAX_MS := 64
+## Gap between "cloud.dl bundle unpacking" lines. After the last byte arrives a big bundle still hashes and unpacks for
+## a minute or more with no network traffic; these lines are the only sign of life a log watcher (the live sweep's
+## per-map wait) can see. They begin "bundle" so `cloud.dl (sync|bundle)` matches them.
+const UNPACK_LOG_EVERY_MS := 5000
+## The downloader's log channel (`GSCloudDownloader.CHANNEL`), which the sweep's `cloud.dl` filter reads.
+const DL_CHANNEL := "cloud.dl"
+
+var _unpack_fields := {}
 
 ## base -> {fails, until_ms}. Per base, so one dead mirror never trips the source breaker.
 var _base_health: Dictionary = {}
@@ -371,6 +379,7 @@ func fetch_bundle(
 			if res.code() != GSError.CODE_RATE_LIMITED:
 				_note_base_failure(base)
 			continue
+		GSLog.info(DL_CHANNEL, "bundle verifying", {"content": manifest.key()})
 		var checked: GSResult = await scheduler.run(GSHashJob.new(part, sha)) \
 			if scheduler != null else GSResult.success(true)
 		if not checked.ok:
@@ -401,6 +410,12 @@ static func unpack_slice_budget(last_frame_ms: int) -> int:
 	return clampi(int(last_frame_ms * 1.5), UNPACK_SLICE_MIN_MS, UNPACK_SLICE_MAX_MS)
 
 
+func _log_unpack(objects: int, of: int) -> void:
+	_unpack_fields["objects"] = objects
+	_unpack_fields["of"] = of
+	GSLog.info(DL_CHANNEL, "bundle unpacking", _unpack_fields)
+
+
 func _unpack_bundle(path: String, store: GSCloudStore, wanted: Dictionary) -> GSResult:
 	var zip := ZIPReader.new()
 	var err := zip.open(path)
@@ -411,7 +426,10 @@ func _unpack_bundle(path: String, store: GSCloudStore, wanted: Dictionary) -> GS
 	var tree := Engine.get_main_loop() as SceneTree
 	var slice_start := Time.get_ticks_msec()
 	var budget_ms := UNPACK_SLICE_MIN_MS
-	for entry in zip.get_files():
+	var names := zip.get_files()
+	var next_log := Time.get_ticks_msec() + UNPACK_LOG_EVERY_MS
+	_log_unpack(0, names.size())
+	for entry in names:
 		if not wanted.has(entry) or store.has(entry):
 			continue
 		var body := zip.read_file(entry)
@@ -421,6 +439,9 @@ func _unpack_bundle(path: String, store: GSCloudStore, wanted: Dictionary) -> GS
 			continue
 		objects += 1
 		bytes += body.size()
+		if Time.get_ticks_msec() >= next_log:
+			next_log = Time.get_ticks_msec() + UNPACK_LOG_EVERY_MS
+			_log_unpack(objects, names.size())
 		# Hashing thousands of entries in one frame freezes a browser tab; 8 ms slices made the
 		# unpack frame-rate bound (7 s for 758 objects), so spend most of a frame per slice.
 		if tree != null and Time.get_ticks_msec() - slice_start > budget_ms:
