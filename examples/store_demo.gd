@@ -31,12 +31,12 @@ const OBJ := 1024
 ## Sections entered against sections that ran to their last line, and against this. A
 ## runtime error inside a section aborts that function and nothing says so; a section that
 ## bailed out early after a failed guard is counted as not finished on purpose.
-const SECTIONS := 8
+const SECTIONS := 9
 
 ## Every check this suite runs, including the two at the end that compare the counts. The
 ## section counter cannot see a section that aborted after announcing itself — its remaining
 ## checks simply never run — and a total can. See docs/testing.md.
-const CHECKS := 76
+const CHECKS := 84
 
 var _entered := 0
 var _completed := 0
@@ -68,6 +68,7 @@ func _run() -> void:
 	await _section_verify_and_clear()
 	_section_web_limit()
 	await _section_stale_refs()
+	await _section_built_packs()
 
 	_line("")
 	# The two guards, as the last two checks. See docs/testing.md.
@@ -662,4 +663,44 @@ func _section_web_limit() -> void:
 	_check("capped by cache_bytes when that is smaller", GSCloudStore.web_limit(8 * gib, 0.6, gib) == gib)
 	_check("fraction 0 takes no share: cache_bytes alone", GSCloudStore.web_limit(2 * gib, 0.0, 4 * gib) == 4 * gib)
 	_check("fraction 0 and cache_bytes 0 is unlimited", GSCloudStore.web_limit(2 * gib, 0.0, 0) == 0)
+	_done()
+
+
+# 9. Built packs: removed with their content, bounded by the cache size
+
+func _section_built_packs() -> void:
+	_section("[b]9. built packs[/b]")
+	var dir := WORK.path_join("packs")
+	GSPaths.remove_tree(dir)
+	var store: GSCloudStore = await _open_store(dir, 1500)
+	var cfg := store.config
+	var made := {}
+	for id in ["a", "b", "c", "d"]:
+		store.packs.records["%s@1" % id] = {"id": id, "version": "1", "kind": "game", "game": id, "name": id, "hashes": [],
+			"last_used": 1, "pinned": id == "c", "scopes": {}, "ephemeral": false}
+	var held := {"b@1": true}
+	store.in_use_fn = func(key: String) -> bool: return held.has(key)
+	var paths := {}
+	for n in ["a-1-f1", "b-1-f1", "c-1-f1", "d-1-f1", "gone-1-f1"]:
+		paths[n] = cfg.packs_dir().path_join(n + ".pck")
+		made[n] = GSPaths.write_bytes(paths[n], _blob(7, 400)).ok
+	GSPaths.write_bytes(cfg.built_dir().path_join("gone-1-f1.pck"), PackedByteArray())
+	_check("the packs were written", not made.values().has(false))
+	var r := store.prune_built_packs()
+	_check("a pack no content owns is removed", not FileAccess.file_exists(paths["gone-1-f1"]) and int(r["orphans"]) == 1)
+	_check("and its built marker", not FileAccess.file_exists(cfg.built_dir().path_join("gone-1-f1.pck")))
+	_check("over the cache size the unpinned pack not in use goes first",
+		int(r["evicted"]) >= 1 and (not FileAccess.file_exists(paths["a-1-f1"]) or not FileAccess.file_exists(paths["d-1-f1"])))
+	_check("a pack in use stays", FileAccess.file_exists(paths["b-1-f1"]))
+	_check("a pinned pack stays", FileAccess.file_exists(paths["c-1-f1"]))
+	store.config.cache_bytes = 0
+	store._limit_bytes = 0
+	GSPaths.write_bytes(paths["a-1-f1"], _blob(8, 400))
+	var unlimited := store.prune_built_packs()
+	_check("cache size 0 is unlimited: nothing is evicted", int(unlimited["evicted"]) == 0 and FileAccess.file_exists(paths["a-1-f1"]))
+	GSPaths.write_bytes(paths["d-1-f1"], _blob(9, 400))
+	var gone: GSResult = store.delete("d")
+	_check("uninstalling content removes its built pack", gone.ok and not FileAccess.file_exists(paths["d-1-f1"]))
+	store.close()
+	_line("")
 	_done()

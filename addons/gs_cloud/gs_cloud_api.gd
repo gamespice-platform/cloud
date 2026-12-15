@@ -101,5 +101,7 @@ extends RefCounted
 #     user://) keeps its index entry through open, has() and verify_all, is fetched one by one (never in a bundle, never counted
 #     against the room check), and is dropped from gs_objects when evicted, deleted or cleared. Needs GameSpice Core API 65
 #     (GSWeb.object_held / drop_object / clear_objects). Additive.
-const LEVEL := 47
+# 48: GSCloudStore.prune_built_packs: built packs (packs_dir) and markers (built_dir) no installed content owns are removed at open and
+#     after delete, and the packs are kept within the cache size (least recently written first, never pinned or in use). Additive.
+const LEVEL := 48
 const OLDEST := 1

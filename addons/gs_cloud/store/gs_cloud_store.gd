@@ -14,6 +14,7 @@ const _Inventory := preload("gs_cloud_store_inventory.gd")
 const _Report := preload("gs_cloud_store_report.gd")
 const _Eviction := preload("gs_cloud_store_eviction.gd")
 const _Sweep := preload("gs_cloud_store_sweep.gd")
+const _Packs := preload("gs_cloud_store_packs.gd")
 const _Verify := preload("gs_cloud_store_verify.gd")
 
 ## Index schema version.
@@ -78,6 +79,7 @@ func open() -> GSResult:
 	if config.sweep_ephemeral_on_open:
 		_Sweep.sweep(self)
 	await _resolve_limit()
+	_Packs.prune(self)
 	if packs.any_pinned():
 		_request_persist()
 
@@ -756,7 +758,15 @@ func set_game_pinned(game: String, pinned: bool) -> GSResult:
 
 ## Deletes a pack's objects, except those another pack still needs. Refuses a pack mounted in this process (its files cannot be unmounted): [code]CODE_STATE[/code].
 func delete(id: String, version: String = "", force: bool = false) -> GSResult:
-	return _Inventory.delete(self, id, version, force)
+	var done: GSResult = _Inventory.delete(self, id, version, force)
+	if done.ok:
+		_Packs.prune(self)
+	return done
+
+
+## Removes the built packs no installed content owns, then the least recently written until they fit [member GSCloudConfig.cache_bytes] (0 is unlimited). Runs at open and after [method delete]. Returns `{orphans, evicted, freed, kept}`.
+func prune_built_packs() -> Dictionary[String, int]:
+	return _Packs.prune(self)
 
 
 ## Deletes every pack that is not pinned and not in use; returns the bytes freed. [method clear_all] is the one that takes pinned packs too.
