@@ -14,6 +14,7 @@ const _Inventory := preload("gs_cloud_store_inventory.gd")
 const _Report := preload("gs_cloud_store_report.gd")
 const _Eviction := preload("gs_cloud_store_eviction.gd")
 const _Sweep := preload("gs_cloud_store_sweep.gd")
+const _Verify := preload("gs_cloud_store_verify.gd")
 
 ## Index schema version.
 const INDEX_VERSION := 1
@@ -151,7 +152,7 @@ func path_for(sha256: String) -> String:
 ## URL is answered from there. Such an object is complete and verified by its hash, but [method has] is false for it.
 func is_held(sha256: String) -> bool:
 	if held_fn.is_valid():
-		return bool(held_fn.call(sha256))
+		return bool(held_fn.call(sha256))  # perf-lint: allow dynamic_call
 	return GSWeb.object_held(sha256)
 
 
@@ -162,7 +163,7 @@ func remove_object(sha256: String) -> bool:
 	if err != OK and FileAccess.file_exists(path):
 		return false
 	if drop_fn.is_valid():
-		drop_fn.call(sha256)
+		drop_fn.call(sha256)  # perf-lint: allow dynamic_call
 	else:
 		GSWeb.drop_object(sha256)
 	return true
@@ -519,48 +520,7 @@ func sweep_partials(max_age_sec: float = 86400.0) -> int:
 ## Slow, so opt-in via [member GSCloudConfig.verify_cache_on_start]; catches storage that changed
 ## underneath us (evicted IndexedDB, trimmed mobile sandbox, failing disk).
 func verify_all(scheduler: GSScheduler) -> GSResult:
-	var checked := 0
-	var dropped := 0
-
-	var hashes: Array[String] = []
-	var jobs: Array[GSJob] = []
-	for h in _index.keys():
-		var path := path_for(h)
-		if not FileAccess.file_exists(path):
-			# Held by gs_objects: checked against its hash each time a download of it is answered from there.
-			if not is_held(h):
-				_forget(h)
-				dropped += 1
-			continue
-		hashes.append(h)
-		jobs.append(GSHashJob.new(path, h))
-
-	# Submitted together: one await per object costs a frame each when the jobs
-	# run on worker threads (GSCloudMounter._verify_objects says more).
-	var results := await scheduler.run_all(jobs)
-	for i in results.size():
-		var h := hashes[i]
-		var path := path_for(h)
-		var res := results[i]
-		checked += 1
-
-		if not res.ok:
-			GSLog.warn(
-				CHANNEL,
-				"cached object failed verification; dropping it",
-				{"hash": h.substr(0, 12), "why": res.error.code}
-			)
-			remove_object(h)
-			_forget(h)
-			dropped += 1
-
-	flush_index()
-
-	GSLog.info(
-		CHANNEL, "cache verified", {"checked": checked, "dropped": dropped}
-	)
-
-	return GSResult.success({"checked": checked, "dropped": dropped})
+	return await _Verify.run(self, scheduler)
 
 
 func _record(sha256: String, size: int) -> void:

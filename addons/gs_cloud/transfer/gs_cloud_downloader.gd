@@ -18,6 +18,7 @@ extends Node
 ## progress total is right from the start.
 
 const CHANNEL := "cloud.dl"
+const _Room := preload("../store/gs_cloud_store_room.gd")
 
 ## Aggregate progress, emitted at most every [member GSCloudConfig.progress_interval_sec] (chunk events arrive thousands a second).
 ## The payload is [code]{fraction, done_files, total_files, done_bytes, total_bytes, bytes_per_sec, eta_sec, active}[/code].
@@ -213,30 +214,7 @@ func sync(
 	# byte 900,000,000. A shortfall we cannot meet is reported now, while the
 	# player can still be told something useful.
 	var need := _total_bytes - held_bytes
-	var pruned := store.prune(need)
-	if not pruned.ok and pruned.error.code == GSError.CODE_QUOTA and store.has_measured_free():
-		# The ceiling is a share of the quota counted against everything already stored, so it
-		# refuses downloads the browser would accept. Only the measured free space may refuse.
-		# Other maps' content nothing here has mounted is evicted before the browser is asked to refuse.
-		var made: Dictionary = await store.make_room(need)
-		var free: int = made["free"]
-		if bool(made["fits"]):
-			GSLog.info(CHANNEL, "over the cache ceiling but the browser has room; going on",
-				{"needed": need, "free": free})
-			pruned = GSResult.success(0)
-		else:
-			var report := await store.quota_report()
-			var hint := {
-				"partitioned": " This page's storage is kept apart from the game site's own, so downloads made there do not count here; open the game directly or clear some content.",
-				"near-full": " The browser's storage is nearly full. Delete downloaded content you no longer need.",
-				"unreadable": " The browser would not say how much room is left.",
-			}.get(report["quota_cause"], " Use \"Clear downloaded content\" in the menu to make room.")
-			pruned = GSResult.fail(
-				GSError.CODE_QUOTA,
-				"Not enough room for this content: it needs %s and the browser has %s free.%s"
-					% [GSPaths.format_bytes(need), GSPaths.format_bytes(free), hint],
-				str(report["quota_cause"])
-			)
+	var pruned := await _Room.ensure_room(store, need)
 	if not pruned.ok:
 		_running = false
 		var failed := pruned if pruned.error.message.begins_with("Not enough room") \
