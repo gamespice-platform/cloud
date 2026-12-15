@@ -64,3 +64,14 @@ static func scan_objects(dir: String, on_disk: Dictionary[String, int]) -> int:
 			continue
 		on_disk[name] = size
 	return emptied
+
+
+## What an older build left in the persisted cache on web, removed at open: partials nothing resumes, and packs (API 46),
+## a second copy of every object played that each page load read into memory; they are rebuilt in memory when mounted.
+static func drop_web_leftovers(config: GSCloudConfig) -> void:
+	if not config.partials_persisted():
+		GSPaths.remove_tree(config.persisted_partials_dir())
+	if not config.packs_persisted() and DirAccess.dir_exists_absolute(config.persisted_packs_dir()):
+		GSPaths.remove_tree(config.persisted_packs_dir())
+		GSWeb.sync_filesystem()
+		GSLog.info(CHANNEL, "removed the packs an older build persisted")

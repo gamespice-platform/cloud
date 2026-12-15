@@ -99,6 +99,11 @@ var limit_hint: String = ""
 ## A reload restarts an unfinished file. Empty: use [method persisted_partials_dir] on web too.
 @export var web_partials_dir: String = "/tmp/gs_cloud_partial"
 
+## On web, where [GSCloudMounter] builds packs: in memory, since each page load reads all of [code]user://[/code] into the
+## tab and a persisted pack copies its objects (it crashed a full cache's tab; API 46, docs/store.md). Rebuilt per mount.
+## Empty: keep packs under [method persisted_packs_dir] on web too.
+@export var web_packs_dir: String = "/tmp/gs_cloud_packs"
+
 ## Attempts per file before it is treated as failed, across all mirrors.
 @export_range(1, 20, 1) var max_attempts_per_file: int = 4
 
@@ -308,6 +313,30 @@ func persisted_partials_dir() -> String:
 ## Whether partials live in the persisted cache, so changing them needs a filesystem sync.
 func partials_persisted() -> bool:
 	return partials_dir() == persisted_partials_dir()
+
+
+## Where built packs live: [member web_packs_dir] on web (see there), [method persisted_packs_dir] elsewhere.
+func packs_dir() -> String:
+	if GSPlatform.is_web() and not web_packs_dir.is_empty():
+		return web_packs_dir
+	return persisted_packs_dir()
+
+
+## The packs directory under [member cache_dir]. On web it only ever holds what an older build left,
+## which [method GSCloudStore.open] removes.
+func persisted_packs_dir() -> String:
+	return cache_dir.path_join("packs")
+
+
+## Whether built packs survive a restart. When they do not, a small marker per pack under [method built_dir]
+## records that its objects were verified once, so a rebuild does not re-hash them every start.
+func packs_persisted() -> bool:
+	return packs_dir() == persisted_packs_dir()
+
+
+## Markers of packs built (and verified) before, for [method packs_persisted] false; empty files, persisted.
+func built_dir() -> String:
+	return cache_dir.path_join("built")
 
 
 func index_path() -> String:

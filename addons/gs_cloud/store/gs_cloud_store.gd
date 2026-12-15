@@ -61,10 +61,7 @@ func open() -> GSResult:
 		var made := GSPaths.ensure_dir(dir)
 		if not made.ok:
 			return made.wrap("Could not create the content cache.")
-	# Partials an older build left in the persisted cache on web: nothing resumes them from there, and
-	# each is as large as the file it was downloading.
-	if not config.partials_persisted():
-		GSPaths.remove_tree(config.persisted_partials_dir())
+	_Sweep.drop_web_leftovers(config)
 
 	if config.request_persistent_storage and GSPlatform.is_web():
 		GSWeb.request_persistent_storage()
@@ -434,9 +431,11 @@ func has_measured_free() -> bool:
 func clear_all() -> GSResult:
 	var removed := GSPaths.remove_tree(config.objects_dir())
 	GSPaths.remove_tree(config.partials_dir())
-	# And the packs: [GSCloudMounter] keeps a `.pck` per mounted set under `<cache_dir>/packs/`, a second
+	# And the packs: [GSCloudMounter] keeps a `.pck` per mounted set under [method GSCloudConfig.packs_dir], a second
 	# copy of everything played; they are rebuilt from the objects on the next mount.
-	GSPaths.remove_tree(config.cache_dir.path_join("packs"))
+	GSPaths.remove_tree(config.packs_dir())
+	GSPaths.remove_tree(config.persisted_packs_dir())
+	GSPaths.remove_tree(config.built_dir())
 
 	_index.clear()
 	_total_bytes = 0

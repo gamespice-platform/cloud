@@ -335,3 +335,59 @@ static func namespaced_ids(h: Node) -> void:
 
 	h._line("")
 	h._sections_finished += 1
+
+
+## On web, packs are built in memory and never persisted (API 46): each page load reads all of `user://` into the tab, and
+## persisted packs doubled that for every game played until the release smoke's Playlot crashed its tab, 14 games in.
+## Runs with the platform forced to web, so it checks the layout, not IndexedDB.
+static func web_packs(h: Node) -> void:
+	h._sections_started += 1
+	h._line("[b]14. web: packs in memory, not in the persisted cache[/b]")
+	GSPlatform._kind = GSPlatform.Kind.WEB
+
+	var c := GSCloudConfig.new()
+	c.cache_dir = h.WORK.path_join("web_cache")
+	c.web_packs_dir = h.WORK.path_join("web_memory")
+	c.verify_before_mount = true
+	c.request_persistent_storage = false
+	var old := c.persisted_packs_dir().path_join("an-old-game-1_0_0-abc.pck")
+	GSPaths.write_bytes(old, PackedByteArray([1, 2, 3]))
+
+	var store := GSCloudStore.new(c)
+	var opened: GSResult = await store.open()
+	h._check("the store opens", opened.ok)
+	h._check("packs an older build persisted are removed at open",
+		not DirAccess.dir_exists_absolute(c.persisted_packs_dir()))
+
+	var body: PackedByteArray = h._blob("web-pack", 700)
+	var hash := GSHash.sha256_bytes(body)
+	store.put_bytes(body, hash)
+	var m: GSCloudManifest = h._manifest("webpacks", "1.0.0", [["w.txt", body, true]])
+	var mounter := GSCloudMounter.new(c)
+	var res: GSResult = await mounter.mount(m, store, h._scheduler)
+	h._check("it mounts", res.ok and FileAccess.file_exists("res://gs_cloud/webpacks/1.0.0/w.txt"),
+		str(res.error) if not res.ok else "")
+	var pack: String = mounter._pack_path(m, m.wanted_files())
+	h._check("the pack is built in memory", pack.begins_with(c.web_packs_dir) and GSCloudMounter.pack_intact(pack), pack)
+	h._check("and nothing lands in the persisted cache", not DirAccess.dir_exists_absolute(c.persisted_packs_dir()))
+	var marker := c.built_dir().path_join(pack.get_file())
+	h._check("a persisted marker records it was built", FileAccess.file_exists(marker))
+
+	# A page load: the memory filesystem is gone. With an object rotted underneath, the marker is what lets the rebuild
+	# skip re-hashing (as an intact persisted pack did): without it the same mount is refused.
+	GSPaths.remove_tree(c.web_packs_dir)
+	GSPaths.write_bytes(store.path_for(hash), h._blob("rotted", 700))
+	DirAccess.remove_absolute(marker)
+	var refused: GSResult = await GSCloudMounter.new(c).mount(m, store, h._scheduler)
+	h._check("with no marker the objects are verified", not refused.ok and refused.error.code == GSError.CODE_INTEGRITY)
+	GSPaths.write_bytes(marker, PackedByteArray())
+	var known := GSCloudMounter.new(c)
+	h._check("with the marker the pack is known", known.pack_known(pack))
+	h._check("a pack never built is not known", not known.pack_known(c.web_packs_dir.path_join("other.pck")))
+
+	store.clear_all()
+	h._check("clear_all takes the markers too", not DirAccess.dir_exists_absolute(c.built_dir()))
+	store.close()
+	GSPlatform._kind = -1
+	h._line("")
+	h._sections_finished += 1

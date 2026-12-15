@@ -94,5 +94,8 @@ extends RefCounted
 # 45: `GSCloudConfig.stall_timeout_sec` (30 s, 0 = off): a download with no bytes for that long is cancelled, then retried or failed;
 #     "sync failed" carries `why`, "sync waiting" names the pending requests, `GSCloudSourceHttp.describe_pending()`.
 #     Needs GameSpice Core API 63 (GSHttp.stall_timeout_sec); older cores parse and run with no watchdog. Additive.
-const LEVEL := 45
+# 46: GSCloudConfig.web_packs_dir / packs_dir / persisted_packs_dir / packs_persisted / built_dir: on web, built packs live in
+#     memory (/tmp/gs_cloud_packs), not in the IndexedDB mirror every page load reads whole; GSCloudStore.open removes the old
+#     persisted packs/. GSCloudMounter.pack_known. Additive.
+const LEVEL := 46
 const OLDEST := 1

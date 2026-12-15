@@ -97,7 +97,7 @@ func mount(
 	# A pack already built is what gets mounted, and it was assembled from objects verified when
 	# they were committed. Re-hashing every object on each refresh cost seconds of a tab's main
 	# thread (no worker threads on web) to re-prove what the pack's name already fingerprints.
-	var pack_cached := pack_intact(pack_path)
+	var pack_cached := pack_known(pack_path)
 	if config.verify_before_mount and scheduler != null and not pack_cached:
 		var verified := await _verify_objects(wanted, store, scheduler)
 		if not verified.ok:
@@ -341,7 +341,10 @@ func _build_pack(
 			GSError.from_engine(err, "renaming pack '%s'" % pack_path)
 		)
 
-	GSWeb.sync_filesystem()
+	if config.packs_persisted():
+		GSWeb.sync_filesystem()
+	else:
+		_mark_built(pack_path)
 
 	GSLog.debug(
 		CHANNEL,
@@ -372,12 +375,30 @@ static func pack_intact(path: String) -> bool:
 	return dir_offset >= 40 and dir_offset + 4 <= length
 
 
+## Whether the pack at [param pack_path] was built before from verified objects: intact on disk, or, where packs
+## are not kept across restarts ([method GSCloudConfig.packs_persisted]), marked under [method GSCloudConfig.built_dir].
+func pack_known(pack_path: String) -> bool:
+	if pack_intact(pack_path):
+		return true
+	return not config.packs_persisted() \
+		and FileAccess.file_exists(config.built_dir().path_join(pack_path.get_file()))
+
+
+## An empty persisted file per pack built in memory: a later start rebuilds it without re-hashing its objects.
+func _mark_built(pack_path: String) -> void:
+	var marker := config.built_dir().path_join(pack_path.get_file())
+	if FileAccess.file_exists(marker):
+		return
+	if GSPaths.write_bytes(marker, PackedByteArray()).ok:
+		GSWeb.sync_filesystem()
+
+
 func _pack_path(manifest: GSCloudManifest, files: Array[GSCloudFile]) -> String:
 	# Version and a content fingerprint are in the name: republishing `id@0.1.0` from corrected sources is the
 	# ordinary fix loop, and the old name kept serving the old pack. The version also stops a publish overwriting
 	# a pack a running process has open (fatal on Windows). [param files] is the wanted set, so two group selections must not share a path.
-	return config.cache_dir.path_join(
-		"packs/%s-%s-%s.pck" % [
+	return config.packs_dir().path_join(
+		"%s-%s-%s.pck" % [
 			GSPaths.slugify(manifest.content_id),
 			GSPaths.slugify(manifest.version),
 			_pack_fingerprint(manifest, files),
