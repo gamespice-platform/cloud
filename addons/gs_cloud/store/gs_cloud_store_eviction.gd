@@ -37,8 +37,7 @@ static func evict(store: RefCounted, target: int) -> Dictionary:
 		if freed >= target:
 			break
 		var size := int(index[h]["size"])
-		var err := DirAccess.remove_absolute(store.path_for(h))
-		if err != OK and FileAccess.file_exists(store.path_for(h)):
+		if not store.remove_object(h):
 			GSLog.warn(store.CHANNEL, "could not evict object", {"hash": h.substr(0, 12)})
 			continue
 		store._forget(h)

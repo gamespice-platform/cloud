@@ -155,6 +155,10 @@ func sync(
 
 	var todo: Array[GSCloudFile] = []
 	var skipped := 0
+	# Objects the page's gs_objects store holds: no file under user:// (so [method GSCloudStore.has] is false), but a download of
+	# their URL is answered from there, locally. They are fetched one by one, never in a bundle, and need no room from the network.
+	var held_hashes := {}
+	var held_bytes := 0
 
 	for h in by_hash:
 		var f: GSCloudFile = by_hash[h]
@@ -163,6 +167,9 @@ func sync(
 			continue
 		todo.append(f)
 		_total_bytes += f.size
+		if store.is_held(h):
+			held_hashes[h] = true
+			held_bytes += f.size
 
 	_total_files = todo.size()
 	_started_ms = Time.get_ticks_msec()
@@ -176,6 +183,7 @@ func sync(
 			"fetch": todo.size(),
 			"cached": skipped,
 			"bytes": GSPaths.format_bytes(_total_bytes),
+			"held": held_hashes.size(),
 		}
 	)
 
@@ -191,7 +199,11 @@ func sync(
 
 	# The bundle (one request, CPU-bound unpack) and the objects too big for it share the join's time:
 	# the big ones download while the bundle unpacks.
-	var plan := _bundle_plan(manifest, todo)
+	var fresh: Array[GSCloudFile] = []
+	for f in todo:
+		if not held_hashes.has(f.sha256):
+			fresh.append(f)
+	var plan := _bundle_plan(manifest, fresh)
 	var big: Array[GSCloudFile] = []
 	var small: Array[GSCloudFile] = []
 	for f in todo:
@@ -200,16 +212,17 @@ func sync(
 	# Make room before starting rather than discovering the cache is full at
 	# byte 900,000,000. A shortfall we cannot meet is reported now, while the
 	# player can still be told something useful.
-	var pruned := store.prune(_total_bytes)
+	var need := _total_bytes - held_bytes
+	var pruned := store.prune(need)
 	if not pruned.ok and pruned.error.code == GSError.CODE_QUOTA and store.has_measured_free():
 		# The ceiling is a share of the quota counted against everything already stored, so it
 		# refuses downloads the browser would accept. Only the measured free space may refuse.
 		# Other maps' content nothing here has mounted is evicted before the browser is asked to refuse.
-		var made: Dictionary = await store.make_room(_total_bytes)
+		var made: Dictionary = await store.make_room(need)
 		var free: int = made["free"]
 		if bool(made["fits"]):
 			GSLog.info(CHANNEL, "over the cache ceiling but the browser has room; going on",
-				{"needed": _total_bytes, "free": free})
+				{"needed": need, "free": free})
 			pruned = GSResult.success(0)
 		else:
 			var report := await store.quota_report()
@@ -221,7 +234,7 @@ func sync(
 			pruned = GSResult.fail(
 				GSError.CODE_QUOTA,
 				"Not enough room for this content: it needs %s and the browser has %s free.%s"
-					% [GSPaths.format_bytes(_total_bytes), GSPaths.format_bytes(free), hint],
+					% [GSPaths.format_bytes(need), GSPaths.format_bytes(free), hint],
 				str(report["quota_cause"])
 			)
 	if not pruned.ok:

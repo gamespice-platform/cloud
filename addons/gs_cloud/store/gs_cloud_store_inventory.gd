@@ -86,7 +86,7 @@ static func delete(s: RefCounted, id: String, version: String = "", force: bool 
 			if shared.has(h) or not s._index.has(h):
 				continue
 			var size := int(s._index[h]["size"])
-			if DirAccess.remove_absolute(s.path_for(h)) != OK and FileAccess.file_exists(s.path_for(h)):
+			if not s.remove_object(h):
 				GSLog.warn(CHANNEL, "could not delete object", {"hash": str(h).substr(0, 12)})
 				continue
 			s._forget(h)

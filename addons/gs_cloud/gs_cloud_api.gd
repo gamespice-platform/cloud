@@ -97,5 +97,9 @@ extends RefCounted
 # 46: GSCloudConfig.web_packs_dir / packs_dir / persisted_packs_dir / packs_persisted / built_dir: on web, built packs live in
 #     memory (/tmp/gs_cloud_packs), not in the IndexedDB mirror every page load reads whole; GSCloudStore.open removes the old
 #     persisted packs/. GSCloudMounter.pack_known. Additive.
-const LEVEL := 46
+# 47: GSCloudStore.is_held / remove_object / held_fn / drop_fn / clear_fn: an object the page's gs_objects store holds (no file under
+#     user://) keeps its index entry through open, has() and verify_all, is fetched one by one (never in a bundle, never counted
+#     against the room check), and is dropped from gs_objects when evicted, deleted or cleared. Needs GameSpice Core API 65
+#     (GSWeb.object_held / drop_object / clear_objects). Additive.
+const LEVEL := 47
 const OLDEST := 1

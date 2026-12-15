@@ -34,6 +34,12 @@ var _limit_bytes: int = 0
 ## [method GSWeb.estimate_storage]. A test sets it to stand in for a browser.
 var free_bytes_provider: Callable = Callable()
 
+## Object-store hooks, empty on every platform but a web page whose gs_objects store is open (then [GSWeb] answers). A test
+## sets them to stand in for one: `held_fn(sha) -> bool`, `drop_fn(sha)`, `clear_fn()`.
+var held_fn: Callable = Callable()
+var drop_fn: Callable = Callable()
+var clear_fn: Callable = Callable()
+
 ## What packs the cache holds, for [method inventory].
 var packs: GSCloudPackBook
 
@@ -141,15 +147,37 @@ func path_for(sha256: String) -> String:
 	return config.objects_dir().path_join("%s/%s" % [h.substr(0, 2), h])
 
 
+## Whether an object lives in the page's gs_objects store (not in the heap, so no file under user://) and a download of its
+## URL is answered from there. Such an object is complete and verified by its hash, but [method has] is false for it.
+func is_held(sha256: String) -> bool:
+	if held_fn.is_valid():
+		return bool(held_fn.call(sha256))
+	return GSWeb.object_held(sha256)
+
+
+## Removes the file of [param sha256] and its copy in gs_objects; true when no copy is left.
+func remove_object(sha256: String) -> bool:
+	var path := path_for(sha256)
+	var err := DirAccess.remove_absolute(path)
+	if err != OK and FileAccess.file_exists(path):
+		return false
+	if drop_fn.is_valid():
+		drop_fn.call(sha256)
+	else:
+		GSWeb.drop_object(sha256)
+	return true
+
+
 ## Whether an object is present and complete; also refreshes its last-used stamp.
 ## A cheap check, valid because nothing unverified is written into the object directory.
+## An object held by gs_objects has no file and reports false, yet keeps its index entry: it loads without a download.
 func has(sha256: String) -> bool:
 	var path := path_for(sha256)
 	if not FileAccess.file_exists(path):
 		# An index entry with no file means the browser evicted our storage or a
 		# user cleared it; drop the entry so it is re-downloaded rather than
 		# reported present forever.
-		if _index.has(sha256):
+		if _index.has(sha256) and not is_held(sha256):
 			_forget(sha256)
 		return false
 
@@ -430,6 +458,10 @@ func has_measured_free() -> bool:
 ## Restart after calling it.
 func clear_all() -> GSResult:
 	var removed := GSPaths.remove_tree(config.objects_dir())
+	if clear_fn.is_valid():
+		clear_fn.call()
+	else:
+		GSWeb.clear_objects()
 	GSPaths.remove_tree(config.partials_dir())
 	# And the packs: [GSCloudMounter] keeps a `.pck` per mounted set under [method GSCloudConfig.packs_dir], a second
 	# copy of everything played; they are rebuilt from the objects on the next mount.
@@ -495,8 +527,10 @@ func verify_all(scheduler: GSScheduler) -> GSResult:
 	for h in _index.keys():
 		var path := path_for(h)
 		if not FileAccess.file_exists(path):
-			_forget(h)
-			dropped += 1
+			# Held by gs_objects: checked against its hash each time a download of it is answered from there.
+			if not is_held(h):
+				_forget(h)
+				dropped += 1
 			continue
 		hashes.append(h)
 		jobs.append(GSHashJob.new(path, h))
@@ -516,7 +550,7 @@ func verify_all(scheduler: GSScheduler) -> GSResult:
 				"cached object failed verification; dropping it",
 				{"hash": h.substr(0, 12), "why": res.error.code}
 			)
-			DirAccess.remove_absolute(path)
+			remove_object(h)
 			_forget(h)
 			dropped += 1
 
@@ -639,7 +673,7 @@ func _reconcile_with_disk() -> void:
 
 	var dropped := 0
 	for h: String in _index.keys():
-		if on_disk.has(h):
+		if on_disk.has(h) or is_held(h):
 			continue
 		# Storage was evicted or cleared: dropping these now makes _total_bytes true before the first
 		# shortfall() is reported to a player.
