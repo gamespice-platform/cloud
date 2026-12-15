@@ -609,12 +609,8 @@ func _load_index() -> void:
 ## evicted and is missing from [member _total_bytes], so the cache grows past its ceiling permanently.
 ## One directory walk at open, which a missing index costs anyway.
 func _reconcile_with_disk() -> void:
-	var on_disk := {}
-	for rel in GSPaths.list_files_recursive(config.objects_dir()):
-		var name := rel.get_file()
-		if name.length() != 64:
-			continue
-		on_disk[name] = GSPaths.file_size(config.objects_dir().path_join(rel))
+	var on_disk: Dictionary[String, int] = {}
+	var emptied := _Sweep.scan_objects(config.objects_dir(), on_disk)
 
 	var now := int(Time.get_unix_time_from_system())
 	var adopted := 0
@@ -651,7 +647,7 @@ func _reconcile_with_disk() -> void:
 		_forget(h)
 		dropped += 1
 
-	if adopted > 0 or dropped > 0:
+	if adopted > 0 or dropped > 0 or emptied > 0:
 		_index_dirty = true
 		GSLog.info(
 			CHANNEL,
@@ -660,6 +656,7 @@ func _reconcile_with_disk() -> void:
 				"adopted": adopted,
 				"adopted_bytes": GSPaths.format_bytes(adopted_bytes),
 				"dropped": dropped,
+				"emptied_removed": emptied,
 			}
 		)
 

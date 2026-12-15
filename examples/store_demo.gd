@@ -36,7 +36,7 @@ const SECTIONS := 8
 ## Every check this suite runs, including the two at the end that compare the counts. The
 ## section counter cannot see a section that aborted after announcing itself — its remaining
 ## checks simply never run — and a total can. See docs/testing.md.
-const CHECKS := 75
+const CHECKS := 76
 
 var _entered := 0
 var _completed := 0
@@ -301,9 +301,8 @@ func _section_index() -> void:
 
 	var after_crash: GSCloudStore = await _open_store(dir, OBJ)
 	var disk := _objects_on_disk(cfg)
-	_check("adopts what it finds",
-		after_crash.object_count() == disk.size(), "index %d, disk %d"
-			% [after_crash.object_count(), disk.size()])
+	_check("adopts what it finds", after_crash.object_count() == disk.size(),
+		"index %d, disk %d" % [after_crash.object_count(), disk.size()])
 	_check("bytes are true",
 		after_crash.total_bytes() == _sum(disk),
 		"index %d B, disk %d B" % [after_crash.total_bytes(), _sum(disk)])
@@ -341,6 +340,7 @@ func _section_index() -> void:
 		"%d objects, %d B" % [after_trim.object_count(), after_trim.total_bytes()])
 	_check("leaves the rest", after_trim.has(kept) and after_trim.has(extra_b))
 	after_trim.close()
+	await _check_emptied_object(dir, cfg, kept, extra_b)
 
 	# No index at all, and an index from a future version: both rebuild from the
 	# directory, because the filenames are the hashes.
@@ -369,6 +369,20 @@ func _section_index() -> void:
 
 	_line("")
 	_done()
+
+
+## An object that comes back empty: on web, a value the browser could no longer read loads as an
+## empty file. It is gone, not content, so it must be fetched again rather than pass has() and fail
+## the mount's hash check.
+func _check_emptied_object(dir: String, cfg: GSCloudConfig, kept: String, emptied: String) -> void:
+	FileAccess.open(_path_of(cfg, emptied), FileAccess.WRITE).close()
+	var store: GSCloudStore = await _open_store(dir, 0)
+	_check("drops an emptied object",
+		not store.has(emptied) and not FileAccess.file_exists(_path_of(cfg, emptied))
+		and store.has(kept)
+		and store.total_bytes() == _sum(_objects_on_disk(cfg)),
+		"%d objects, %d B" % [store.object_count(), store.total_bytes()])
+	store.close()
 
 
 # 5. Partials

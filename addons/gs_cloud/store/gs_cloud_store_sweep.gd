@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## Content downloaded with "keep after restart" off: deleted when the store next opens, before anything loads, through the same
-## delete path as every other removal (so native and web behave alike). Static and takes the store as [RefCounted], like the other store halves.
+## delete path as every other removal (so native and web behave alike). Static and takes the store as [RefCounted], like the other store halves. Also the lost-object scan the store runs at open.
 
 const CHANNEL := "cloud.store"
 
@@ -40,3 +40,27 @@ static func keep_all(store: RefCounted) -> int:
 		store.packs.dirty = true
 		store.flush_index()
 	return n
+
+
+## SHA-256 of zero bytes: the one object name an empty file may legitimately have.
+const EMPTY_SHA256 := "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+
+## Fills [param on_disk] with the objects in [param dir] as `hash -> size` and returns how many lost ones it deleted. An empty
+## file whose name is not the hash of nothing is a lost object, not content: on web a value the browser could no longer read
+## comes back as an empty file (gs_web.js). Kept, it would pass has() and fail the mount's verification; removed, the index
+## drops it and it is fetched again.
+static func scan_objects(dir: String, on_disk: Dictionary[String, int]) -> int:
+	var emptied := 0
+	for rel in GSPaths.list_files_recursive(dir):
+		var name := rel.get_file()
+		if name.length() != 64:
+			continue
+		var path := dir.path_join(rel)
+		var size := GSPaths.file_size(path)
+		if size == 0 and name != EMPTY_SHA256:
+			DirAccess.remove_absolute(path)
+			emptied += 1
+			continue
+		on_disk[name] = size
+	return emptied
