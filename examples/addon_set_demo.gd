@@ -24,7 +24,7 @@ const WORK := "user://gs_cloud_addon_set_demo"
 const LOCK := "res://addons.lock"
 
 ## Every check, including the one that compares against it. See docs/testing.md.
-const CHECKS := 98
+const CHECKS := 100
 
 var _failures := 0
 var _checks := 0
@@ -406,6 +406,15 @@ func _boots() -> void:
 	var other := _start()
 	_check(str(other.get("mounted", "x")) == "", "a new build does not mount an old build's overlay")
 	_check(str(other.get("log", "")).contains("made for another build"), "and says why")
+	var stale_parts := GSCloudAddonSet.plan_packs(plan)
+	var kept := 0
+
+	for part in stale_parts:
+		if FileAccess.file_exists(part):
+			kept += 1
+
+	_check(not stale_parts.is_empty() and kept == 0, "and removes its files, so they do not sit beside the next overlay", "kept=%d of %d" % [kept, stale_parts.size()])
+	_check(not FileAccess.file_exists(GSCloudAddonSet.PLAN), "and its plan")
 	_done()
 
 	_section("no plan, no overlay")

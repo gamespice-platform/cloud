@@ -62,6 +62,7 @@ func _apply() -> void:
 	# overlay could take an addon backwards.
 	if build == "" or str(plan.get("build", "")) != build:
 		_say("the addon overlay was made for another build; starting without it")
+		_discard(plan)
 		return
 
 	var state := str(plan.get("state", ""))
@@ -117,6 +118,26 @@ func _apply() -> void:
 	_say("mounted the addon overlay %s (%d files, %d addons, %d uids)" % [
 		pack.get_file(), (packs as Array).size(), (plan.get("addons", {}) as Dictionary).size(), registered
 	])
+
+
+## Removes an overlay no start can use again: it was made for another build, and builds only move forward. Left in
+## place it sits in the browser's storage beside the overlay the shell builds next, so one save has to hold both (a
+## return visit after a shell release wrote two 95 MB overlays and its save was the one that failed).
+func _discard(plan: Dictionary) -> void:
+	var packs: Variant = plan.get("packs", [plan.get("pack", "")])
+	var gone := 0
+
+	if packs is Array:
+		for part: Variant in packs:
+			if str(part).begins_with(DIR + "/") and not str(part).contains("..") and FileAccess.file_exists(str(part)):
+				if DirAccess.remove_absolute(str(part)) == OK:
+					gone += 1
+
+	DirAccess.remove_absolute(PLAN)
+	_say("removed the other build's overlay (%d files)" % gone)
+
+	if Engine.has_singleton("JavaScriptBridge"):
+		Engine.get_singleton("JavaScriptBridge").call("force_fs_sync")
 
 
 ## The build's own class list, kept before the overlay replaces it -- the next overlay is
