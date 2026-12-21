@@ -109,7 +109,8 @@ static func warm_content(c: Node, tree: SceneTree, keys: PackedStringArray, forc
 	loader.budget_msec = int(ProjectSettings.get_setting(SET_BUDGET, 40))
 	loader.deadline_msec = int(ProjectSettings.get_setting(SET_BLOCKING, 0))
 	loader.stage = GSLoadProgress.CONTENT
-	var res := await loader.load_all(tree, order, false)
+	# With threads (cross-origin isolated web) the worker pool compiles them in parallel; one web thread does a slice per frame.
+	var res := await loader.load_all(tree, order, GSPlatform.has_threads())
 	var lazy := str(ProjectSettings.get_setting(SET_UNLISTED, "lazy")) != "background"
 	if res.ok:
 		if lazy:
