@@ -62,7 +62,7 @@ func _apply() -> void:
 	# overlay could take an addon backwards.
 	if build == "" or str(plan.get("build", "")) != build:
 		_say("the addon overlay was made for another build; starting without it")
-		_discard(plan)
+		_discard(plan.get("packs", null), plan.get("pack", ""))
 		return
 
 	var state := str(plan.get("state", ""))
@@ -123,15 +123,20 @@ func _apply() -> void:
 ## Removes an overlay no start can use again: it was made for another build, and builds only move forward. Left in
 ## place it sits in the browser's storage beside the overlay the shell builds next, so one save has to hold both (a
 ## return visit after a shell release wrote two 95 MB overlays and its save was the one that failed).
-func _discard(plan: Dictionary) -> void:
-	var packs: Variant = plan.get("packs", [plan.get("pack", "")])
+func _discard(listed: Variant, single: Variant) -> void:
+	var parts := PackedStringArray()
 	var gone := 0
 
-	if packs is Array:
-		for part: Variant in packs:
-			if str(part).begins_with(DIR + "/") and not str(part).contains("..") and FileAccess.file_exists(str(part)):
-				if DirAccess.remove_absolute(str(part)) == OK:
-					gone += 1
+	if listed is Array:
+		for part: Variant in listed:
+			parts.append(str(part))
+	else:
+		parts.append(str(single))
+
+	for part: String in parts:
+		if part.begins_with(DIR + "/") and not part.contains("..") and FileAccess.file_exists(part):
+			if DirAccess.remove_absolute(part) == OK:
+				gone += 1
 
 	DirAccess.remove_absolute(PLAN)
 	_say("removed the other build's overlay (%d files)" % gone)

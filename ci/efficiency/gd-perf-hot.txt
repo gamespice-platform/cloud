@@ -83,4 +83,4 @@ addons/gs_cloud/workshop/gs_cloud_workshop_device.gd
 addons/gs_cloud/workshop/gs_cloud_workshop_list.gd
 
 # Run once or per event (specs, validation, parsing, serialization), not per frame:
-cold+: ^(from_.*|to_.*|describe.*|specs|cvar_specs|set_cvar|follow_cvars|validate.*|parse_.*|_parse_.*|serialize.*|deserialize.*|save.*|_save.*|open.*|close.*|start.*|stop.*|connect.*|disconnect.*)$
+cold+: ^(from_.*|to_.*|describe.*|specs|cvar_specs|set_cvar|follow_cvars|validate.*|parse_.*|_parse_.*|serialize.*|deserialize.*|save.*|_save.*|open.*|close.*|start.*|stop.*|_discard|connect.*|disconnect.*)$
