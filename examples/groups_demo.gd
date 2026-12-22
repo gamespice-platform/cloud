@@ -4,11 +4,12 @@ extends Node
 ## the `.import` marker and `_imported/` output following their asset, a client fetching only its group's files, a mounted pack topped up with one group then all (`ensure_groups_at`, `"*"`), and the
 ## publisher's refusals (a pattern matching nothing, an empty group, the name `*`, a non-pack path, a malformed file). Run: [code]godot --headless --path . res://examples/groups_demo.tscn[/code]
 
+const _Owners := preload("res://addons/gs_cloud/manifest/gs_cloud_manifest_owners.gd")
 const WORK := "user://gs_cloud_groups_demo"
 
 ## Every check this suite runs, the closing count included. See docs/testing.md.
-const CHECKS := 54
-const SECTIONS := 7
+const CHECKS := 60
+const SECTIONS := 8
 
 const GROUPS_JSON := '{"course_a": ["worlds/course_a.*"], "course_b": ["worlds/course_b.*"], "worlds/shared/": "course_a"}'
 
@@ -40,6 +41,7 @@ func _run() -> void:
 	_section_merge()
 	_section_imported()
 	await _section_untagged()
+	_section_owners()
 	_section_refusals()
 
 	_check(
@@ -228,6 +230,43 @@ func _section_untagged() -> void:
 	var topped := await client.ensure_groups_at(prefix, PackedStringArray(["course_b"]))
 	_check("and tops up later", topped.ok and FileAccess.file_exists(prefix.path_join("worlds/course_b.json")))
 	client.queue_free()
+	_end()
+
+
+## A pack published before API 25: the assets carry groups, their `_imported/` outputs carry none.
+func _section_owners() -> void:
+	_begin("outputs of an older publisher")
+	var out_a := "_imported/a.glb-%s.scn" % "res://worlds/a.glb".md5_text()
+	var out_b := "_imported/b.glb-%s.scn" % "res://worlds/b.glb".md5_text()
+	var out_c := "_imported/c.glb-%s.scn" % "res://worlds/c.glb".md5_text()
+	var files: Array[GSCloudFile] = []
+	for entry: Array in [
+		["worlds/a.glb", ["course_a"]], ["worlds/b.glb.import", ["course_b"]], ["worlds/c.glb", []],
+		[out_a, []], [out_b, []], [out_c, []], ["_imported/lost-%s.scn" % "res://elsewhere".md5_text(), []],
+	]:
+		var f := GSCloudFile.new()
+		f.path = entry[0]
+		f.groups = PackedStringArray(entry[1])
+		files.append(f)
+	_Owners.inherit(files)
+	var got := {}
+	for f in files:
+		got[f.path] = Array(f.groups)
+	_check("an output joins its asset's group", got[out_a] == ["course_a"], str(got[out_a]))
+	_check("or its marker's, when the asset itself is not shipped", got[out_b] == ["course_b"], str(got[out_b]))
+	_check("an ungrouped asset's output stays ungrouped", got[out_c] == [], str(got[out_c]))
+	_check("an output of nothing listed stays ungrouped", files[6].groups.is_empty())
+	_check("the asset keeps its own", got["worlds/a.glb"] == ["course_a"])
+	var parsed := GSCloudManifest.from_dict({
+		"format_version": 1, "content_id": "owners", "version": "1.0.0",
+		"files": files.map(func(f: GSCloudFile) -> Dictionary:
+			var bare := {"path": f.path, "size": 1, "sha256": f.path.sha256_text()}
+			if not f.path.begins_with("_imported/") and not f.groups.is_empty():
+				bare["groups"] = Array(f.groups)
+			return bare),
+	})
+	var m: GSCloudManifest = parsed.value if parsed.ok else null
+	_check("parsing a manifest does it", m != null and m.files[3].groups == PackedStringArray(["course_a"]), str(parsed.error) if not parsed.ok else "")
 	_end()
 
 

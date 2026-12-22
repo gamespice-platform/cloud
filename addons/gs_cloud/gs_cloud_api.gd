@@ -105,5 +105,7 @@ extends RefCounted
 #     after delete, and the packs are kept within the cache size (least recently written first, never pinned or in use). Additive.
 # 49: a pack acquired with named groups (a game's own pack: the current map's `map-<id>`) derives its file groups from groups.json
 #     when the signed manifest tags none, as 38 does for addon overlays; before, such a client got every group. Additive.
-const LEVEL := 49
+# 50: an ungrouped `_imported/` output joins the groups of its asset (the md5 in its name) when a manifest is parsed, and when groups are
+#     derived from groups.json; packs published before 25 sent every map's meshes to a client that asked for one. Additive.
+const LEVEL := 50
 const OLDEST := 1

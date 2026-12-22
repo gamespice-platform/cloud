@@ -5,6 +5,7 @@ extends RefCounted
 ## publisher's own (gs_cloud_publisher_groups.gd), read from that file, so a client and a tagging publisher agree.
 
 const _Rules := preload("../publish/gs_cloud_publisher_groups.gd")
+const _Owners := preload("../manifest/gs_cloud_manifest_owners.gd")
 const CHANNEL := "cloud"
 
 
@@ -41,7 +42,7 @@ static func derive(cloud: GSCloudClient, manifest: GSCloudManifest, wanted: Pack
 	var paths := PackedStringArray()
 	for f in manifest.files:
 		paths.append(f.path)
-	var tagged := _Rules.tag(rules.value, paths, {}, {})
+	var tagged := _Rules.tag(rules.value, paths, _Owners.of(paths), {})
 	for f in manifest.files:
 		if tagged.has(f.path):
 			f.groups = tagged[f.path]

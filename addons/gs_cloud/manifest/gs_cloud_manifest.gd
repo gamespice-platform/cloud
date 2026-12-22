@@ -12,6 +12,7 @@ extends Resource
 # GSCloudClient, which fetched it, fails the acquisition with it and logs that at ERROR.
 
 ## Manifest schema version. Bumped when the wire format changes incompatibly.
+const _Owners := preload("gs_cloud_manifest_owners.gd")
 const FORMAT_VERSION := 1
 
 ## Stable identifier for this content set, e.g. [code]"dm_arena"[/code].
@@ -197,6 +198,7 @@ static func from_dict(d: Dictionary) -> GSResult:
 		seen_paths[f.path] = true
 
 		m.files.append(f)
+	_Owners.inherit(m.files)
 
 	var checked := m.validate()
 	if not checked.ok:
