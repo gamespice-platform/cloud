@@ -8,6 +8,13 @@ const _Rules := preload("../publish/gs_cloud_publisher_groups.gd")
 const CHANNEL := "cloud"
 
 
+## [method derive] for a pack a client acquires by itself (a game's own, API 49): only when it names groups. Without the tags a
+## client asking for one map's files was sent every map's. Naming none keeps fetching an untagged pack whole, as before.
+static func derive_named(cloud: GSCloudClient, manifest: GSCloudManifest, wanted: PackedStringArray) -> void:
+	if not wanted.is_empty():
+		await derive(cloud, manifest, wanted)
+
+
 ## Tags [param manifest]'s files from its `groups.json` when [param wanted] is not every group, no file carries a group yet and
 ## the pack ships the file. Fetches that one file. Anything it cannot read leaves the manifest untagged: the whole pack, as before.
 static func derive(cloud: GSCloudClient, manifest: GSCloudManifest, wanted: PackedStringArray) -> void:

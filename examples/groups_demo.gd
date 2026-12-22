@@ -7,8 +7,8 @@ extends Node
 const WORK := "user://gs_cloud_groups_demo"
 
 ## Every check this suite runs, the closing count included. See docs/testing.md.
-const CHECKS := 49
-const SECTIONS := 6
+const CHECKS := 54
+const SECTIONS := 7
 
 const GROUPS_JSON := '{"course_a": ["worlds/course_a.*"], "course_b": ["worlds/course_b.*"], "worlds/shared/": "course_a"}'
 
@@ -39,6 +39,7 @@ func _run() -> void:
 	await _section_job()
 	_section_merge()
 	_section_imported()
+	await _section_untagged()
 	_section_refusals()
 
 	_check(
@@ -198,6 +199,35 @@ func _section_imported() -> void:
 	_check("relocated output joins its asset's group", groups.get("_imported/course_a.png-abc.ctex", []) == ["course_a"], str(groups.get("_imported/course_a.png-abc.ctex")))
 	_check("its marker joins too", groups.get("worlds/course_a.png.import", []) == ["course_a"])
 	_check("an output of an ungrouped asset stays ungrouped", not groups.has("_imported/plain.png-def.ctex"), str(groups.keys()))
+	_end()
+
+
+## The site's publish tags no groups: a client naming one still leaves the others out, by the pack's own groups.json.
+func _section_untagged() -> void:
+	_begin("a manifest without tags")
+	var dir := WORK.path_join("src_untagged")
+	_write_source(dir, '{"course_a": ["worlds/course_a.*"], "course_b": ["worlds/course_b.*"]}')
+	var pub := _publisher()
+	pub.content_id = "groups_untagged"
+	pub.set_meta(&"skip_groups", true)
+	var out := WORK.path_join("out_untagged")
+	var res := pub.publish(dir, out)
+	_check("publish tags nothing", res.ok and _groups_of(out).is_empty())
+	var manifest := _manifest(out)
+	var prefix := manifest.mount_prefix()
+	var client := _make_client(out, "cache_untagged")
+	await client.start()
+	client.begin_job()
+	await client.job_register_manifest(manifest, PackedStringArray(["course_a"]))
+	_check("the job counts only the named group", client.plan_for(manifest, PackedStringArray(["course_a"]))["missing_bytes"] < client.plan_for(manifest, PackedStringArray(["*"]))["missing_bytes"])
+	client.end_job()
+	var fresh := _manifest(out)
+	var got := await client.acquire_manifest(fresh, PackedStringArray(["course_a"]))
+	_check("the named group mounts", got.ok and FileAccess.file_exists(prefix.path_join("worlds/course_a.json")), str(got.error) if not got.ok else "")
+	_check("the other is left out", not FileAccess.file_exists(prefix.path_join("worlds/course_b.json")))
+	var topped := await client.ensure_groups_at(prefix, PackedStringArray(["course_b"]))
+	_check("and tops up later", topped.ok and FileAccess.file_exists(prefix.path_join("worlds/course_b.json")))
+	client.queue_free()
 	_end()
 
 

@@ -5,6 +5,8 @@ extends RefCounted
 
 const MAX_DEPTH := 4
 
+const _Groups := preload("../addon_set/gs_cloud_addon_set_groups.gd")
+
 
 ## Resolves a manifest's dependency tree ahead of the downloads and registers each pack's missing bytes, so the job's total is known before the first byte; manifests are kept for [method ensure_dependency].
 ## One level is fetched [member GSCloudConfig.parallel_packs] at a time and registered in list order, so the totals do not depend on which fetch finished first; a manifest that fails to resolve is skipped here and fails in [method ensure_all] with its context.
@@ -48,6 +50,9 @@ static func register_dependencies(c: Node, manifest: GSCloudManifest, depth: int
 		c._job_manifests[m.key()] = m
 		if not groups.is_empty():
 			c._job_groups[m.key()] = groups
+			await _Groups.derive_named(c, m, groups)
+			if c.job == null:
+				return
 		var plan: Dictionary = c.plan_for(m, groups)
 		c.job.add_pack(m.key(), int(plan["missing_bytes"]), int(plan["missing_files"]))
 		await register_dependencies(c, m, depth + 1)
@@ -60,6 +65,9 @@ static func register_manifest(c: Node, m: GSCloudManifest, groups: PackedStringA
 	c._job_manifests[m.key()] = m
 	if not groups.is_empty():
 		c._job_groups[m.key()] = groups
+		await _Groups.derive_named(c, m, groups)
+		if c.job == null:
+			return
 	var plan: Dictionary = c.plan_for(m, groups)
 	c.job.add_pack(m.key(), int(plan["missing_bytes"]), int(plan["missing_files"]))
 	await register_dependencies(c, m, 1)

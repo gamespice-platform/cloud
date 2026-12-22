@@ -103,5 +103,7 @@ extends RefCounted
 #     (GSWeb.object_held / drop_object / clear_objects). Additive.
 # 48: GSCloudStore.prune_built_packs: built packs (packs_dir) and markers (built_dir) no installed content owns are removed at open and
 #     after delete, and the packs are kept within the cache size (least recently written first, never pinned or in use). Additive.
-const LEVEL := 48
+# 49: a pack acquired with named groups (a game's own pack: the current map's `map-<id>`) derives its file groups from groups.json
+#     when the signed manifest tags none, as 38 does for addon overlays; before, such a client got every group. Additive.
+const LEVEL := 49
 const OLDEST := 1

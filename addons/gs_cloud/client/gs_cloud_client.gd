@@ -10,6 +10,7 @@ const CHANNEL := "cloud"
 const _Prefetch := preload("gs_cloud_client_prefetch.gd")
 const _Warm := preload("gs_cloud_client_warm.gd")
 const _Job := preload("gs_cloud_client_job.gd")
+const _Groups := preload("../addon_set/gs_cloud_addon_set_groups.gd")
 const _Manifests := preload("gs_cloud_client_manifests.gd")
 const _Report := preload("gs_cloud_client_report.gd")
 
@@ -435,19 +436,18 @@ func _acquire_inner(
 	if not needed.ok:
 		return _fail(needed.error)
 
-	# Ask before downloading: an old web shell fetched minutes of a game and then said it needed a
-	# newer addon. requires.json is one small file the manifest lists, so fetch only that first.
+	# Ask before downloading (an old web shell fetched minutes of a game first): requires.json is one small listed file.
 	var preflight := await _preflight_requirements(manifest, key)
 	if not preflight.ok:
 		return _fail(preflight.error)
 
+	await _Groups.derive_named(self, manifest, groups)
 	var downloaded := await _download(manifest, groups, key)
 	if not downloaded.ok:
 		return _fail(downloaded.error)
 
-	# Before the mount: a pack built against a newer addon fails its scripts mid-load with "not declared".
-	# Its requirements are already in the store, and a refusal here leaves nothing mounted, which
-	# matters because a mounted pack can never be unmounted.
+	# Before the mount: a pack built against a newer addon fails its scripts mid-load with "not declared", and a mounted
+	# pack can never be unmounted. Its requirements are already in the store, and a refusal here leaves nothing mounted.
 	var fits := check_requirements(manifest, str(_mount_opts.get(key, {}).get("session", session_tag)) == GSContentIndex.SESSION_SOLO)
 	if not fits.ok:
 		return _fail(fits.error)
