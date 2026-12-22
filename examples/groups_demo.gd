@@ -8,8 +8,8 @@ const _Owners := preload("res://addons/gs_cloud/manifest/gs_cloud_manifest_owner
 const WORK := "user://gs_cloud_groups_demo"
 
 ## Every check this suite runs, the closing count included. See docs/testing.md.
-const CHECKS := 60
-const SECTIONS := 8
+const CHECKS := 64
+const SECTIONS := 9
 
 const GROUPS_JSON := '{"course_a": ["worlds/course_a.*"], "course_b": ["worlds/course_b.*"], "worlds/shared/": "course_a"}'
 
@@ -42,6 +42,7 @@ func _run() -> void:
 	_section_imported()
 	await _section_untagged()
 	_section_owners()
+	_section_formats()
 	_section_refusals()
 
 	_check(
@@ -337,6 +338,19 @@ func _groups_of(out: String) -> Dictionary:
 		if not f.groups.is_empty():
 			by_path[f.path] = Array(f.groups)
 	return by_path
+
+
+func _section_formats() -> void:
+	_begin("texture copies")
+	_check("both read: phone copy skipped", GSCloudFile.is_unread_texture("_imported/a.webp-0.etc2.ctex", true, true)
+		and GSCloudFile.is_unread_texture("_imported/a.webp-0.astc.ctex", true, true))
+	_check("the desktop copy is fetched", not GSCloudFile.is_unread_texture("_imported/a.webp-0.s3tc.ctex", true, true)
+		and not GSCloudFile.is_unread_texture("_imported/a.webp-0.bptc.ctex", true, true))
+	_check("a phone fetches its copy", not GSCloudFile.is_unread_texture("_imported/a.webp-0.etc2.ctex", false, false)
+		and not GSCloudFile.is_unread_texture("_imported/a.webp-0.astc.ctex", false, false))
+	_check("nothing else is skipped", not GSCloudFile.is_unread_texture("maps/a.etc2.res", true, true)
+		and not GSCloudFile.is_unread_texture("_imported/a.webp-0.ctex", true, true))
+	_end()
 
 
 func _write_source(dir: String, groups: String) -> void:

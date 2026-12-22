@@ -166,9 +166,22 @@ func validate() -> GSResult:
 func wanted_on_this_platform() -> bool:
 	if platforms.is_empty():
 		return true
+	if is_unread_texture(path, OS.has_feature("s3tc"), OS.has_feature("bptc")):
+		return false
 	for tag in platforms:
 		if OS.has_feature(tag):
 			return true
+	return false
+
+
+## Whether [param path] is the copy of a texture this GPU never reads (API 51): a pack for browsers and Macs carries a desktop and a
+## phone copy, and the engine opens the first its `.import` marker lists that the GPU supports, the desktop one.
+## [param s3tc] and [param bptc] are what [method OS.has_feature] says of those formats. The desktop copy is never refused: a pack may ship no other.
+static func is_unread_texture(file_path: String, s3tc: bool, bptc: bool) -> bool:
+	if file_path.ends_with(".etc2.ctex"):
+		return s3tc
+	if file_path.ends_with(".astc.ctex"):
+		return bptc
 	return false
 
 

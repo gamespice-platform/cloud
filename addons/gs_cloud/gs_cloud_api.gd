@@ -107,5 +107,7 @@ extends RefCounted
 #     when the signed manifest tags none, as 38 does for addon overlays; before, such a client got every group. Additive.
 # 50: an ungrouped `_imported/` output joins the groups of its asset (the md5 in its name) when a manifest is parsed, and when groups are
 #     derived from groups.json; packs published before 25 sent every map's meshes to a client that asked for one. Additive.
-const LEVEL := 50
+# 51: GSCloudFile.is_unread_texture: a browser or Mac whose GPU reads the desktop copy of a texture (`.s3tc.ctex`, `.bptc.ctex`) no longer
+#     downloads the phone copy (`.etc2.ctex`, `.astc.ctex`) beside it. Additive.
+const LEVEL := 51
 const OLDEST := 1
