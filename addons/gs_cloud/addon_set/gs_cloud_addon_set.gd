@@ -358,16 +358,7 @@ func plan_for(server: Array) -> Dictionary:
 	if not missing:
 		return {"wanted": {}, "refused": refused}
 
-	# [b]Never narrower than what is running.[/b] An addon the overlay already raised and
-	# this server does not mention stays raised: dropping it would take it backwards.
-	for dir: String in held:
-		var entry: Dictionary = held[dir]
-
-		if not wanted.has(dir):
-			wanted[dir] = entry
-		elif compare_versions(str(entry.get("version", "")), str(wanted[dir]["version"])) > 0:
-			wanted[dir] = entry
-
+	_Checks.keep_raised(wanted, held, built)
 	return {"wanted": wanted, "refused": refused}
 
 

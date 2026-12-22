@@ -24,7 +24,7 @@ const WORK := "user://gs_cloud_addon_set_demo"
 const LOCK := "res://addons.lock"
 
 ## Every check, including the one that compares against it. See docs/testing.md.
-const CHECKS := 100
+const CHECKS := 102
 
 var _failures := 0
 var _checks := 0
@@ -172,6 +172,16 @@ func _policy() -> void:
 	var widened: Dictionary = set.plan_for([_entry("gs_newthing", "modcommunity/gs-newthing", "0.1.0")])
 	_check((widened["wanted"] as Dictionary).has("gs_probe") and (widened["wanted"] as Dictionary).has("gs_newthing"),
 		"and a new set keeps what the overlay raised, rather than taking it backwards")
+
+	# Another game's pack, which the build never had, is not part of the next game's overlay.
+	GSCloudAddonSet.write_plan({"pack": "user://gs_cloud_addons/overlay-x.pck", "addons": {
+		"gs_probe": _entry("gs_probe", "modcommunity/gs-probe", "0.2.0"),
+		"gs_othergame": _entry("gs_othergame", "modcommunity/gs-othergame", "0.3.0")}})
+	var moved: Dictionary = set.plan_for([_entry("gs_newthing", "modcommunity/gs-newthing", "0.1.0")])["wanted"]
+	_check(moved.has("gs_newthing") and moved.has("gs_probe") and not moved.has("gs_othergame"),
+		"a pack only another game needed is not carried into the next overlay", str(moved.keys()))
+	_check((set.plan_for([_entry("gs_probe", "modcommunity/gs-probe", "0.2.0")])["wanted"] as Dictionary).is_empty(),
+		"and an overlay holding more than is asked for is not rebuilt only to drop it")
 
 	ProjectSettings.set_setting("gs_cloud/addon_overlay", "")
 	GSCloudAddonSet.forget()

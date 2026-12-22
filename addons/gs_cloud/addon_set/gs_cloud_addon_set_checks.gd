@@ -55,6 +55,25 @@ static func is_that_addon(cloud: GSCloudClient, dir: String, manifest: GSCloudMa
 	)
 
 
+## Adds to [param wanted] what the running overlay ([param held]) must not lose. [b]Never backwards from what is running:[/b]
+## an addon of this build ([param built]) that the overlay raised stays raised when the server does not mention it. One the
+## build has no copy of (another game's weapons) goes: nothing falls back to an older one, and carrying it made every game a
+## tab had visited part of the next one's download and memory.
+static func keep_raised(wanted: Dictionary, held: Dictionary, built: Dictionary) -> void:  # perf-lint: allow untyped_array plans come from JSON
+	for dir: String in held:
+		var entry: Dictionary = held[dir]  # perf-lint: allow untyped_array from JSON
+
+		if wanted.has(dir):
+			var asked: Dictionary = wanted[dir]  # perf-lint: allow untyped_array from JSON
+			var running: String = entry.get("version", "")
+			if GSCloudAddonSet.compare_versions(running, asked.get("version", "") as String) > 0:
+				wanted[dir] = entry
+		else:
+			var names: Array[String] = [entry.get("repo", ""), entry.get("id", "")]  # perf-lint: allow alloc once per join
+			if version_key(built, names) != "":
+				wanted[dir] = entry
+
+
 static func same_set(a: Variant, b: Variant) -> bool:
 	if not (a is Dictionary and b is Dictionary):
 		return false
