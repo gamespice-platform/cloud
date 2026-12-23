@@ -16,6 +16,14 @@ func _init(p_set: GSCloudAddonSet) -> void:
 	_set = p_set
 
 
+## Reading a manifest leaves the client "checking the signature" for whoever goes on to download. With nothing to download, or files
+## from an earlier visit, nobody does, and a shell that covers the game while the client is busy never uncovered it.
+func settle() -> void:
+	var cloud := _set.cloud
+	if is_instance_valid(cloud) and cloud._inflight.is_empty():
+		cloud._set_phase(GSCloudClient.Phase.IDLE, "")
+
+
 ## [method GSCloudAddonSet.late_pack].
 func run(wanted: Dictionary, late: PackedStringArray) -> GSResult:
 	if _set.cloud == null:

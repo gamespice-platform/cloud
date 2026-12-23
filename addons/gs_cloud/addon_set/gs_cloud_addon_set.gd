@@ -531,7 +531,10 @@ func build(wanted: Dictionary, resume: Dictionary = {}) -> GSResult:
 ## set built with [member groups] other than `*`, once that overlay is mounted. [param wanted] is [method build]'s
 ## table; [param late] limits the groups. Named by content, so idempotent. Returns {"pack", "files", "bytes", "mounted"}.
 func late_pack(wanted: Dictionary, late: PackedStringArray = PackedStringArray()) -> GSResult:
-	return await _Late.new(self).run(wanted, late)
+	var top_up := _Late.new(self)
+	var out := await top_up.run(wanted, late)
+	top_up.settle()
+	return out
 
 
 ## The project setting a game reads (`ProjectSettings.get_setting(LATE_PENDING, false)`) to know groups are still on their way:

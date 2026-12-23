@@ -24,7 +24,7 @@ const WORK := "user://gs_cloud_addon_set_demo"
 const LOCK := "res://addons.lock"
 
 ## Every check, including the one that compares against it. See docs/testing.md.
-const CHECKS := 102
+const CHECKS := 103
 
 var _failures := 0
 var _checks := 0
@@ -556,6 +556,7 @@ func _sided(cloud: GSCloudClient) -> void:
 		"the late group is readable in place, the other side's file is not")
 	var again: GSResult = await set.late_pack(wanted)
 	_check(again.ok and not bool((again.value as Dictionary).get("mounted", true)), "a second late_pack mounts nothing twice")
+	_check(cloud.phase() == GSCloudClient.Phase.IDLE, "and leaves the client idle, so no loading cover waits on it", str(cloud.phase()))
 
 	set.groups = PackedStringArray([GSCloudFile.ALL_GROUPS])
 	var full: GSResult = await set.build(wanted, {})
