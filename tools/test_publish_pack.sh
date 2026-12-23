@@ -219,7 +219,7 @@ chk "a clean pack still publishes" "[ $? -eq 0 ] && grep -q 'clean' out"
 # (i) --source-lock: byte-identical source store (a .import marker, a .md and a binary ship as they are), per-file hashes in the lock
 mkdir -p "$W/ss/art"; printf '\x00\x01\xffbin' > "$W/ss/art/m.glb"; printf '[remap]\npath="res://.godot/imported/m.glb-x.scn"\n' > "$W/ss/art/m.glb.import"
 echo notes > "$W/ss/NOTES.md"; cp "$W/src/licence.json" "$W/ss/"; printf 'config_version=5\n' > "$W/ss/project.godot"
-GS_CLI_TOKEN=secret "$HERE/publish_pack.sh" --source "$W/ss" --id demo-source --version 1.0.0 --source-lock "$W/source.lock.json" > "$W/out" 2>&1
+GS_CLI_TOKEN=secret "$HERE/publish_pack.sh" --source "$W/ss" --id demo-source --member-of 116 --version 1.0.0 --source-lock "$W/source.lock.json" > "$W/out" 2>&1
 SRC_RC=$?
 chk "source-lock publish exits 0 without importing" "[ $SRC_RC -eq 0 ] && ! grep -q 'importing' out && grep -q 'records .* file hash' out"
 chk "source lock is a store entry with source_files for every file" "python3 -I -c \"import json,sys; d=json.load(open('$W/source.lock.json')); e=d['packs'][0]; f=d['source_files'][e['id']]; sys.exit(0 if e['kind']=='store' and set(f)>={'art/m.glb','art/m.glb.import','NOTES.md'} else 1)\""
@@ -227,13 +227,13 @@ chk "source_files hashes equal the tree's bytes" "python3 -I -c \"import json,ha
 chk "the content lock was not touched by the source publish" "! grep -q demo-source content.lock.json"
 # --skip-groups: a groups.json whose pattern matches nothing in the source is refused, and ignored with the flag
 printf '{"extras": ["nothing_here/"]}' > "$W/ss/groups.json"
-GS_CLI_TOKEN=secret "$HERE/publish_pack.sh" --source "$W/ss" --id demo-source --version 1.0.2 --dry-run --source-lock "$W/g.lock.json" > "$W/out" 2>&1
+GS_CLI_TOKEN=secret "$HERE/publish_pack.sh" --source "$W/ss" --id demo-source --member-of 116 --version 1.0.2 --dry-run --source-lock "$W/g.lock.json" > "$W/out" 2>&1
 chk "a source-lock publish with a dead groups.json pattern is refused" "[ $? -ne 0 ]"
-GS_CLI_TOKEN=secret "$HERE/publish_pack.sh" --source "$W/ss" --id demo-source --version 1.0.2 --dry-run --skip-groups --source-lock "$W/g.lock.json" > "$W/out" 2>&1
+GS_CLI_TOKEN=secret "$HERE/publish_pack.sh" --source "$W/ss" --id demo-source --member-of 116 --version 1.0.2 --dry-run --skip-groups --source-lock "$W/g.lock.json" > "$W/out" 2>&1
 chk "--skip-groups ignores groups.json in a source-lock publish" "[ $? -eq 0 ] && grep -q 'byte-identical' out"
 rm -f "$W/ss/groups.json"
 NPUT=$(grep -c '^PUT' log)
-GS_CLI_TOKEN=secret "$HERE/publish_pack.sh" --source "$W/ss" --id demo-source --version 1.0.1 --dry-run --source-lock "$W/dry.lock.json" > "$W/out" 2>&1
+GS_CLI_TOKEN=secret "$HERE/publish_pack.sh" --source "$W/ss" --id demo-source --member-of 116 --version 1.0.1 --dry-run --source-lock "$W/dry.lock.json" > "$W/out" 2>&1
 chk "source-lock --dry-run checks the pack against the tree and sends nothing" "[ $? -eq 0 ] && grep -q 'byte-identical' out && [ \$(grep -c '^PUT' log) -eq $NPUT ] && [ ! -e '$W/dry.lock.json' ]"
 python3 -I "$HERE/source_lock.py" check "$W/ho/manifest.json" "$W/ss" >/dev/null 2>&1
 chk "source_lock check refuses a manifest from another tree" "[ $? -ne 0 ]"
