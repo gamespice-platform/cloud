@@ -48,6 +48,8 @@ A manifest entry may carry `"side": "client"` or `"side": "server"` (`GSCloudFil
 
 An imported asset's binary form refers to its dependencies by UID with the authored absolute path as a fallback, and neither survives being mounted somewhere else. `gs_cloud_mounter_uids.gd` (`register`, called by `GSCloudMounter`) walks the pack's `.import` markers after the mount and points each UID at the mounted copy; see [publishing.md](publishing.md#binary-imports-are-fixed-at-mount). The count is in the mount's log line (`uids=N`).
 
+A UID the host already holds outside the content root is left alone. It is an INFO line when the two files are identical (the sources, or, for a pack with only the imported form, one imported output), otherwise an error. A host file that was never imported has no output to compare, so it still reports the error.
+
 `ResourceUID.set_id` when the host already knows an id, `add_id` when it does not: they are separate calls and the wrong one is an error, which a host that has mounted an earlier version of the same pack will hit.
 
 ## The prefix check

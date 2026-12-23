@@ -88,10 +88,41 @@ static func register(
 	return registered
 
 
-## True when both files read and hash the same; an unreadable one counts as different.
-static func _same_content(a: String, b: String) -> bool:
-	var ha := FileAccess.get_sha256(a)
-	return ha != "" and ha == FileAccess.get_sha256(b)
+## True when the host's file [param held] and the pack's [param source] read and hash the same; an unreadable one counts as different.
+## A pack that ships only the imported form has no source file, so then an imported output of each has to match
+## (identical sources imported at the same path give identical bytes). One in common is enough: a host has only the VRAM variants its platform imports.
+static func _same_content(held: String, source: String) -> bool:
+	if FileAccess.file_exists(source):
+		var sha := FileAccess.get_sha256(held)
+		return sha != "" and sha == FileAccess.get_sha256(source)
+
+	var theirs := _output_hashes(source)
+
+	for sha in _output_hashes(held):
+		if theirs.has(sha):
+			return true
+
+	return false
+
+
+## The sha256 of each readable imported output that [param source]'s `.import` marker names.
+static func _output_hashes(source: String) -> PackedStringArray:
+	var hashes := PackedStringArray()
+	var marker := ConfigFile.new()
+
+	if marker.load(source.insert(source.length(), ".import")) != OK or not marker.has_section("remap"):
+		return hashes
+
+	for key in marker.get_section_keys("remap"):
+		# `path`, or `path.s3tc` / `path.etc2` for a VRAM texture.
+		if key == "path" or key.begins_with("path."):
+			var output: String = marker.get_value("remap", key, "")
+			var sha := FileAccess.get_sha256(output)
+
+			if sha != "":
+				hashes.append(sha)
+
+	return hashes
 
 
 ## The `uid="uid://…"` line of an import marker, or empty.

@@ -28,7 +28,7 @@ const _Sections := preload("res://examples/selftest/mount_sections.gd")
 ## Every check this suite runs, including the one that compares against it. The section
 ## counter cannot see a section that aborted after announcing itself — its remaining checks
 ## simply never run — and a total can. See docs/testing.md.
-const CHECKS := 140
+const CHECKS := 146
 
 var _failures: int = 0
 var _checks: int = 0
@@ -576,7 +576,9 @@ func _section_uid_refusal() -> void:
 	var dir := WORK.path_join("uidref")
 	GSPaths.remove_tree(dir)
 	DirAccess.make_dir_recursive_absolute(dir)
-	var cases := {"same": ["pixels", "pixels"], "diff": ["pixels", "other"], "gone": ["pixels", ""]}
+	# The `imported_` pair is a pack with no source file: only its `.import` marker and outputs.
+	var cases := {"same": ["pixels", "pixels"], "diff": ["pixels", "other"], "gone": ["pixels", ""],
+		"imported_same": ["pixels", "pixels"], "imported_diff": ["pixels", "other"]}
 	var first_id := 0x5a17e0c10d01
 
 	GSLog.signals().record.connect(_on_record)
@@ -589,8 +591,17 @@ func _section_uid_refusal() -> void:
 		var id := first_id + n
 		n += 1
 		_write(held, held_body)
-		_write(wanted, wanted_body)
-		_write(wanted + ".import", "[remap]\nuid=\"%s\"\n" % ResourceUID.id_to_text(id))
+		var marker := "[remap]\nuid=\"%s\"\n" % ResourceUID.id_to_text(id)
+		if key.begins_with("imported_"):
+			# The host imported one VRAM variant; the pack carries both.
+			_write(held + ".s3tc.ctex", held_body)
+			_write(held + ".import", "[remap]\npath.s3tc=\"%s.s3tc.ctex\"\n" % held)
+			_write(wanted + ".etc2.ctex", wanted_body + " etc2")
+			_write(wanted + ".s3tc.ctex", wanted_body)
+			marker += "path.etc2=\"%s.etc2.ctex\"\npath.s3tc=\"%s.s3tc.ctex\"\n" % [wanted, wanted]
+		else:
+			_write(wanted, wanted_body)
+		_write(wanted + ".import", marker)
 		if key == "gone":
 			DirAccess.remove_absolute(held)
 		ResourceUID.add_id(id, held)
@@ -605,10 +616,10 @@ func _section_uid_refusal() -> void:
 
 		_check("%s: nothing registered" % key, count == 0, "%d" % count)
 
-		if key == "same":
-			_check("same: no error or warning logged", errors.is_empty() and warns.is_empty(),
+		if key.ends_with("same"):
+			_check("%s: no error or warning logged" % key, errors.is_empty() and warns.is_empty(),
 				"%d errors, %d warnings" % [errors.size(), warns.size()])
-			_check("same: summary logged at info", _records.any(
+			_check("%s: summary logged at info" % key, _records.any(
 				func(r): return int(r["level"]) == GSLog.Level.INFO))
 		else:
 			_check("%s: still reported as an error" % key, errors.size() == 1, "%d" % errors.size())
