@@ -1,11 +1,12 @@
 #!/bin/bash
-# Regression test for the delivered-pack boot gate, on the pack that caused it: game-hungario 0.1.19 as published to the
-# prod content origin. On a host at gs-server-deploy's addons.lock (gs-net v0.1.36 or later types identity as Node) its
-# hungry_net_bridge.gd no longer compiles ("Cannot infer the type of "net_id""), _make_bridge hands back null and a
-# server logs only "A game has to supply the bridge between itself and the netcode." The gate must refuse it and name the
-# bridge and the parse error; a published version with the fix (--good, default the dev origin's latest) must pass.
+# Regression test for the delivered-pack boot gate, on the defect that caused it: game-hungario 0.1.19's
+# hungry_net_bridge.gd inferred net_id's type from an identity gs-net v0.1.36 types as Node, so it no longer compiled
+# ("Cannot infer the type of "net_id""), _make_bridge handed back null and a server logged only "A game has to supply
+# the bridge between itself and the netcode." 0.1.19 itself names the Dot addons, so a GameSpice host refuses it for
+# other reasons: the same line is put back into the bridge of a pack that boots (--good, default the dev origin's
+# latest). The gate must pass that pack as published, and refuse it with the line, naming the bridge and the parse error.
 #   tools/test_pack_boot.sh [HOST_LOCK] [--good ORIGIN ID VERSION]
-# HOST_LOCK defaults to ../gs-server-deploy/addons.lock. Needs the network (it fetches both packs).
+# HOST_LOCK defaults to ../gs-server-deploy/addons.lock. Needs the network (it fetches the pack).
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOCK="$HERE/../gs-server-deploy/addons.lock"
@@ -17,16 +18,6 @@ fails=0
 fail() { echo "  FAIL $1"; fails=$((fails + 1)); }
 ok() { echo "  ok   $1"; }
 
-python3 -I "$HERE/tools/pack_fetch.py" https://content.gamespice.net/content gamemann/game-hungario "$TMP/bad" --version 0.1.19 >/dev/null \
-    || { echo "test_pack_boot: could not fetch game-hungario 0.1.19" >&2; exit 2; }
-bash "$HERE/tools/pack_boot_test.sh" "$TMP/bad" "$LOCK" >"$TMP/bad.log" 2>&1
-rc=$?
-[ $rc -eq 1 ] && ok "0.1.19 is refused" || fail "0.1.19 was not refused (exit $rc)"
-grep -q '^pack_boot: FAIL .*hungry_net_bridge.gd does not compile .*hungry_net_bridge.gd:[0-9][0-9]*: Parse Error: Cannot infer the type of "net_id"' "$TMP/bad.log" \
-    && ok "the refusal names hungry_net_bridge.gd with its parse error and line" || fail "no FAIL line names hungry_net_bridge.gd with its parse error and line"
-grep -q '^pack_boot: FAIL game.yml module (.*): _make_bridge() hands back no bridge\|^pack_boot: FAIL game.yml module (.*) does not \(load\|instantiate\)' "$TMP/bad.log" \
-    && ok "the refusal says the module would not start" || fail "the refusal does not say the module would not start"
-
 GARGS=(); [ -n "$GOOD_VER" ] && GARGS=(--version "$GOOD_VER")
 gv="$(python3 -I "$HERE/tools/pack_fetch.py" "$GOOD_ORIGIN" "$GOOD_ID" "$TMP/good" "${GARGS[@]}" | tail -1)" \
     || { echo "test_pack_boot: could not fetch $GOOD_ID from $GOOD_ORIGIN" >&2; exit 2; }
@@ -34,6 +25,34 @@ bash "$HERE/tools/pack_boot_test.sh" "$TMP/good" "$LOCK" >"$TMP/good.log" 2>&1
 rc=$?
 [ $rc -eq 0 ] && ok "$GOOD_ID $gv boots" || { fail "$GOOD_ID $gv did not boot (exit $rc)"; tail -15 "$TMP/good.log"; }
 grep -q 'the module makes its bridge' "$TMP/good.log" && ok "$gv makes its bridge" || fail "$gv: the probe never made the bridge"
+
+# The 0.1.19 defect in that pack: the bridge's typed net_id becomes an inferred one. The line must be there to change.
+python3 -I - "$TMP/good" "$TMP/bad" <<'PY' || { echo "test_pack_boot: could not put the net_id defect into $GOOD_ID $gv" >&2; exit 2; }
+import hashlib, json, os, shutil, sys
+src, dst = sys.argv[1], sys.argv[2]
+shutil.copytree(src, dst)
+m = json.load(open(os.path.join(dst, "manifest.json")))
+bridges = [f for f in m["files"] if os.path.basename(f["path"]) == "hungry_net_bridge.gd"]
+if len(bridges) != 1:
+    sys.exit("the pack ships %d hungry_net_bridge.gd (want 1, as source)" % len(bridges))
+e = bridges[0]
+text = open(os.path.join(dst, "objects", e["sha256"][:2], e["sha256"])).read()
+typed = "var net_id: int = behaviour.identity.net_id"
+if text.count(typed) != 1:
+    sys.exit("%s holds %d of '%s' (want 1)" % (e["path"], text.count(typed), typed))
+b = text.replace(typed, "var net_id := behaviour.identity.net_id").encode()
+e["sha256"] = hashlib.sha256(b).hexdigest(); e["size"] = len(b)
+os.makedirs(os.path.join(dst, "objects", e["sha256"][:2]), exist_ok=True)
+open(os.path.join(dst, "objects", e["sha256"][:2], e["sha256"]), "wb").write(b)
+json.dump(m, open(os.path.join(dst, "manifest.json"), "w"))
+PY
+bash "$HERE/tools/pack_boot_test.sh" "$TMP/bad" "$LOCK" >"$TMP/bad.log" 2>&1
+rc=$?
+[ $rc -eq 1 ] && ok "the net_id defect is refused" || fail "the net_id defect was not refused (exit $rc)"
+grep -q '^pack_boot: FAIL .*hungry_net_bridge.gd does not compile .*hungry_net_bridge.gd:[0-9][0-9]*: Parse Error: Cannot infer the type of "net_id"' "$TMP/bad.log" \
+    && ok "the refusal names hungry_net_bridge.gd with its parse error and line" || fail "no FAIL line names hungry_net_bridge.gd with its parse error and line"
+grep -q '^pack_boot: FAIL game.yml module (.*): _make_bridge() hands back no bridge\|^pack_boot: FAIL game.yml module (.*) does not \(load\|instantiate\)' "$TMP/bad.log" \
+    && ok "the refusal says the module would not start" || fail "the refusal does not say the module would not start"
 
 # No engine is "could not judge" (2), never a verdict on the pack (1): a sweep must not report a good pack as broken.
 GODOT=/nonexistent/godot bash "$HERE/tools/pack_boot_test.sh" "$TMP/good" "$LOCK" >"$TMP/noengine.log" 2>&1
@@ -187,6 +206,6 @@ bash "$HERE/tools/pack_boot_test.sh" "$TMP/junk" "$LOCK" >"$TMP/junk.log" 2>&1
 rc=$?
 [ $rc -eq 2 ] && ok "a probe that cannot judge is exit 2" || fail "an unreadable manifest gave exit $rc (want 2)"
 
-[ $fails -gt 0 ] && { echo "--- 0.1.19 log"; cat "$TMP/bad.log"; }
+[ $fails -gt 0 ] && { echo "--- net_id defect log"; cat "$TMP/bad.log"; }
 echo "test_pack_boot: $fails failed"
 exit $(( fails > 0 ))
