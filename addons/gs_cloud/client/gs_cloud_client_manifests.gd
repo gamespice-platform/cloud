@@ -4,6 +4,15 @@ extends RefCounted
 ## [method GSCloudClient.verify_manifest]), in a file of its own so the client stays inside the size budget.
 ## Nothing here is used on its own.
 
+## [method resolve] for a caller that wants the manifest and nothing more. Verifying sets a phase nothing else ends
+## then: a game listing map packs stayed under its loading cover. [method GSCloudClient.ensure] goes on to acquire.
+static func resolve_only(c: Node, content_id: StringName, version: String, manifest_url: String) -> GSResult:
+	var result: GSResult = await resolve(c, content_id, version, manifest_url)
+	if c._phase == c.Phase.VERIFYING_SIGNATURE and c._inflight.is_empty():
+		c._set_phase(c.Phase.IDLE, "")
+	return result
+
+
 static func resolve(c: Node,
 	content_id: StringName,
 	version: String = "",

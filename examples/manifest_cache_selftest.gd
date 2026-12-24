@@ -7,7 +7,7 @@ extends Node
 const TestServer := preload("res://examples/http_test_server.gd")
 const WORK := "user://gs_cloud_manifest_cache"
 const ID := "cache_test/game"
-const CHECKS := 27
+const CHECKS := 29
 
 var _failures := 0
 var _checks := 0
@@ -75,8 +75,13 @@ func _run() -> void:
 	GSPaths.write_bytes(path, GSPaths.read_bytes(GSCloudManifestCache.path_for(cache, ID, "1.1.0")).value)
 	_check("a kept manifest of another version is refused", not (await offline.resolve_manifest(StringName(ID), "1.0.0")).ok)
 	offline.config.require_signed_manifests = true
+	var phases: Array = []
+	offline.phase_changed.connect(func(p: int, _t: String) -> void: phases.append(p))
 	var unsigned: GSResult = await offline.resolve_manifest(StringName(ID), "1.1.0")
 	_check("an unsigned kept manifest is refused by a client that needs signatures", not unsigned.ok)
+	_check("verifying was announced", phases.has(GSCloudClient.Phase.VERIFYING_SIGNATURE), str(phases))
+	# A shell or game covers itself while the phase is busy.
+	_check("a resolve with nothing to download leaves the client idle", not phases.is_empty() and phases.back() == GSCloudClient.Phase.IDLE, str(phases))
 	_drop(offline)
 
 	# A live server that has no such manifest (404) counts as unreachable for this: the kept copy of a version fetched before still starts.

@@ -792,7 +792,7 @@ func ensure(
 		# gone. The paths are there and resolvable, which is all a caller needs.
 		return GSResult.success(mount_prefix_for(content_id, effective_version))
 
-	var resolved := await resolve_manifest(content_id, version, manifest_url)
+	var resolved := await _Manifests.resolve(self, content_id, version, manifest_url)
 	if not resolved.ok:
 		return resolved
 
@@ -895,7 +895,7 @@ func resolve_manifest(
 	version: String = "",
 	manifest_url: String = ""
 ) -> GSResult:
-	return await _Manifests.resolve(self, content_id, version, manifest_url)
+	return await _Manifests.resolve_only(self, content_id, version, manifest_url)
 
 
 ## Adds a directory to the local source, creating one if there was none. Idempotent.
