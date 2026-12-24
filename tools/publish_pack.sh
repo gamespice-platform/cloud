@@ -345,7 +345,8 @@ if [ -n "$SRCLOCK" ]; then
     python3 -I "$HERE/tools/source_lock.py" check "$TMP/srccheck/manifest.json" "$SRC" || { echo "publish_pack: the source pack differs from $SRC; nothing was sent." >&2; exit 1; }
     rm -rf "$TMP/srccheck"
 fi
-"${RUN[@]}" publish --upload --token-file "$(abs "$TOKEN_FILE")" --lock "$(abs "$LOCK")" --out "$OUT" "${ARGS[@]}" || exit $?
+"${RUN[@]}" publish --upload --token-file "$(abs "$TOKEN_FILE")" --lock "$(abs "$LOCK")" --out "$OUT" "${ARGS[@]}" | tee "$TMP/upload.log"; urc=${PIPESTATUS[0]}
+[ "$urc" -eq 0 ] || exit "$urc"
 if [ -n "$SRCLOCK" ]; then
     ID=""; for ((i=0; i<${#ARGS[@]}; i++)); do [ "${ARGS[i]}" = --id ] && ID="${ARGS[i+1]}"; done
     python3 -I "$HERE/tools/source_lock.py" record "$OUT/manifest.json" "$SRC" "$SRCLOCK" "$ID" || exit $?
@@ -360,7 +361,26 @@ fi
 # A publish is not done until the published artifact is judged: gs-bootstrap tools/prod_smoke.py gate waits for the CDN to serve the
 # version just uploaded, then runs the real shell in a browser (games and map packs), scans the console, and checks the served version
 # is not behind the known-good one nor behind an unshipped fix. Red exits 1 loudly. PROD_SMOKE_CMD points at another script (tests).
-if [ -z "$SRCLOCK" ]; then
+# A dev publish (the site reports a manifest on a dev CDN host) is not on prod, so the prod gate would poll the wrong CDN and go
+# red on a good upload. Check the dev CDN's latest.json instead. GS_CDN_URL / GS_CDN_CA come from the environment or, as in
+# fetch_lock.sh, from gs-bootstrap/.env; DEV_CDN_HOSTS lists the dev hosts.
+MURL=$(sed -n 's/^  manifest    \(https\{0,1\}:[^[:space:]]*\/manifest\.json\).*/\1/p' "$TMP/upload.log" | tail -n 1)
+MHOST=${MURL#*://}; MHOST=${MHOST%%/*}
+if [ -z "$SRCLOCK" ] && [ -n "$MHOST" ] && [[ " ${DEV_CDN_HOSTS:-dev.dotgames.org} " == *" $MHOST "* ]]; then
+    envval() { sed -n "s/^$1=[\"']\{0,1\}\([^\"']*\).*/\1/p" "${BOOTSTRAP_ENV:-$HERE/../gs-bootstrap/.env}" 2>/dev/null | tail -n 1 || true; }
+    CDN=${GS_CDN_URL:-$(envval GS_CDN_URL)}; CA=${GS_CDN_CA:-$(envval GS_CDN_CA)}
+    PACK=${MURL%/*}; WANT=${PACK##*/}; PACK=${PACK%/*}
+    if [ -n "$CDN" ]; then P=${PACK#*://}; PACK=${CDN%/}/${P#*/}; fi
+    GOT=""; end=$((SECONDS + ${DEV_GATE_WAIT:-300}))
+    while :; do
+        GOT=$(curl -fsS --max-time 20 ${CA:+--cacert "$CA"} "$PACK/latest.json" 2>/dev/null \
+            | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("version",""))' 2>/dev/null || true)
+        [ "$GOT" = "$WANT" ] || [ $SECONDS -ge $end ] || { sleep 5; continue; }
+        break
+    done
+    [ "$GOT" = "$WANT" ] || { echo "publish_pack: dev gate RED: uploaded $WANT but $PACK/latest.json serves ${GOT:-nothing}; the publish is NOT done" >&2; exit 1; }
+    echo "publish_pack: dev gate OK: $PACK/latest.json serves $WANT (prod smoke not run: dev publish)"
+elif [ -z "$SRCLOCK" ]; then
     SMOKE=${PROD_SMOKE_CMD:-$HERE/../gs-bootstrap/tools/prod_smoke.py}
     [ -f "$SMOKE" ] || { echo "publish_pack: PUBLISH NOT VERIFIED: $SMOKE not found (gs-bootstrap beside gs-cloud, or PROD_SMOKE_CMD); the upload went through" >&2; exit 1; }
     PID=""; PVER=""; for ((i=0; i<${#ARGS[@]}; i++)); do

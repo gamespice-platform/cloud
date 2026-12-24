@@ -61,6 +61,8 @@ git add content.lock.json   # origin, id, version, manifest_sha256, into, kind, 
 
 `tools/test_publish_pack.sh` runs the command against `tools/test/mock_site.py`, a local stand-in for the site calls and the presigned PUT (no network, no bucket): first publish, `--bump` sending only the changed object, `versions`, a wrong token, `--token` refused. It also covers `--resume` (a 409 `version_taken` from an unfinished claim: without the flag the error says what the version is, with it the claim is reused; this needs the site's `versions` answer to carry the claim `id` and a non-READY status for open claims), and `relock` (rewrites the lock entry of a version that was HELD and is now READY, from the site's `versions` record). It has not been run against the dev bucket.
 
+After the upload `publish_pack.sh` runs gs-bootstrap's `prod_smoke.py gate`. When the site reports a manifest on a dev CDN host (`DEV_CDN_HOSTS`, default `dev.dotgames.org`) it checks that `latest.json` on the dev CDN (`GS_CDN_URL` / `GS_CDN_CA`, from the environment or `gs-bootstrap/.env`) serves the uploaded version instead, and runs no prod check.
+
 ### Republishing one entry
 
 Change the files or metadata of one pack (a new preview, a credit, a licence line, a name) and run the same command with `--bump patch` and the pack's `--id`. Only that entry's line in the lock file changes (`version`, `manifest_sha256`). A version is never reused, so a republish is a new version; every object an earlier READY version (the last three) has is copied inside the bucket, so only changed files travel. The old version stays on the CDN for any lock file that pins it.

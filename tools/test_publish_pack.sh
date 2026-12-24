@@ -255,5 +255,13 @@ echo gate2 > src/c.txt
 STUB_RC=1 pub --version 1.3.0 --lock-optional; chk "gate red: publish exits 1 and says NOT done" "[ \$? -eq 1 ] && grep -q 'smoke is RED\|prod_smoke is RED' out"
 echo gate3 > src/c.txt
 PROD_SMOKE_CMD="$W/nosuch.py" pub --version 1.4.0 --lock-optional; chk "gate missing script: exit 1, NOT VERIFIED" "[ \$? -eq 1 ] && grep -q 'PUBLISH NOT VERIFIED' out"
+# a dev publish (manifest on a dev CDN host) checks that CDN's latest.json and never runs the prod gate. The mock reports cdn.test.
+mkdir -p "$W/cdn/content/tester/demo"; : > gatelog
+devpub() { DEV_CDN_HOSTS=cdn.test GS_CDN_URL="file://$W/cdn/content" GS_CDN_CA= DEV_GATE_WAIT=0 pub --version "$1" --lock-optional; }
+latest() { printf '{"version": "%s"}' "$1" > "$W/cdn/content/tester/demo/latest.json"; }
+echo dev1 > src/c.txt; latest 1.5.0
+devpub 1.5.0; chk "dev gate green: exit 0, prod gate not run" "[ $? -eq 0 ] && grep -q 'dev gate OK' out && ! grep -q . gatelog"
+echo dev2 > src/c.txt
+devpub 1.6.0; chk "dev gate red when latest is older" "[ \$? -eq 1 ] && grep -q 'dev gate RED: uploaded 1.6.0.*serves 1.5.0' out && ! grep -q . gatelog"
 echo "publish_pack tests: $PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]
