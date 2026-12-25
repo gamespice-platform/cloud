@@ -261,9 +261,12 @@ PROD_SMOKE_CMD="$W/nosuch.py" pub --version 1.4.0 --lock-optional; chk "gate mis
 mkdir -p "$W/cdn/content/tester/demo"; : > gatelog
 devpub() { DEV_CDN_HOSTS=cdn.test GS_CDN_URL="file://$W/cdn/content" GS_CDN_CA= DEV_GATE_WAIT=0 pub --version "$1" --lock-optional; }
 latest() { printf '{"version": "%s"}' "$1" > "$W/cdn/content/tester/demo/latest.json"; }
-echo dev1 > src/c.txt; latest 1.5.0
+served() { mkdir -p "$W/cdn/content/tester/demo/$1"; echo '{}' > "$W/cdn/content/tester/demo/$1/manifest.json"; }
+echo dev1 > src/c.txt; latest 1.5.0; served 1.5.0
 devpub 1.5.0; chk "dev gate green: exit 0, prod gate not run" "[ $? -eq 0 ] && grep -q 'dev gate OK' out && ! grep -q . gatelog"
 echo dev2 > src/c.txt
 devpub 1.6.0; chk "dev gate red when latest is older" "[ \$? -eq 1 ] && grep -q 'dev gate RED: uploaded 1.6.0.*serves 1.5.0' out && ! grep -q . gatelog"
+echo dev3 > src/c.txt; latest 1.7.0
+devpub 1.7.0; chk "dev gate red when latest is right but the manifest is not served" "[ \$? -eq 1 ] && grep -q 'dev gate RED: .*1.7.0/manifest.json is not served' out && ! grep -q . gatelog"
 echo "publish_pack tests: $PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]

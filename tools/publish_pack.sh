@@ -383,6 +383,10 @@ if [ -z "$SRCLOCK" ] && [ -n "$MHOST" ] && [[ " ${DEV_CDN_HOSTS:-dev.dotgames.or
         break
     done
     [ "$GOT" = "$WANT" ] || { echo "publish_pack: dev gate RED: uploaded $WANT but $PACK/latest.json serves ${GOT:-nothing}; the publish is NOT done" >&2; exit 1; }
+    # latest.json alone is not enough: the dev CDN proxies every non "-dev.N" path of a prod-pinned pack to prod, so a plain
+    # version lists as latest and its manifest 404s (2026-12-25, FC map packs pinned at a version nothing serves).
+    curl -fsS --max-time 60 ${CA:+--cacert "$CA"} -o /dev/null "$PACK/$WANT/manifest.json" \
+        || { echo "publish_pack: dev gate RED: $PACK/$WANT/manifest.json is not served (a prod-pinned pack needs a -dev.N version); the publish is NOT done" >&2; exit 1; }
     echo "publish_pack: dev gate OK: $PACK/latest.json serves $WANT (prod smoke not run: dev publish)"
 elif [ -z "$SRCLOCK" ]; then
     SMOKE=${PROD_SMOKE_CMD:-$HERE/../gs-bootstrap/tools/prod_smoke.py}
