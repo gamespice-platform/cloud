@@ -6,13 +6,13 @@ const CHANNEL := "cloud.dl"
 
 
 ## Evicts for [param need] bytes; when the ceiling refuses, only the measured free space may refuse the download.
-static func ensure_room(store: RefCounted, need: int) -> GSResult:
-	var pruned: GSResult = store.prune(need)
+static func ensure_room(store: RefCounted, need: int, protect: PackedStringArray = PackedStringArray()) -> GSResult:
+	var pruned: GSResult = store.prune(need, protect)
 	if not pruned.ok and pruned.error.code == GSError.CODE_QUOTA and store.has_measured_free():
 		# The ceiling is a share of the quota counted against everything already stored, so it
 		# refuses downloads the browser would accept. Only the measured free space may refuse.
 		# Other maps' content nothing here has mounted is evicted before the browser is asked to refuse.
-		var made: Dictionary = await store.make_room(need)
+		var made: Dictionary = await store.make_room(need, protect)
 		var free: int = made["free"]
 		if bool(made["fits"]):
 			GSLog.info(CHANNEL, "over the cache ceiling but the browser has room; going on",

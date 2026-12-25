@@ -214,7 +214,8 @@ func sync(
 	# byte 900,000,000. A shortfall we cannot meet is reported now, while the
 	# player can still be told something useful.
 	var need := _total_bytes - held_bytes
-	var pruned := await _Room.ensure_room(store, need)
+	# Never this content's own cached files: the plan above counted them as here.
+	var pruned := await _Room.ensure_room(store, need, manifest.unique_hashes())
 	if not pruned.ok:
 		_running = false
 		var failed := pruned if pruned.error.message.begins_with("Not enough room") \

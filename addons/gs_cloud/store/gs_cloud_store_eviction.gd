@@ -13,15 +13,16 @@ static func held_now(store: RefCounted, h: String) -> bool:
 
 
 ## Removes objects, least recently used first, until [param target] bytes are freed: unreferenced ones, then those whose
-## only refs are from an earlier session (other maps' art nobody has mounted since the page opened). Pinned and held ones stay.
+## only refs are from an earlier session (other maps' art nobody has mounted since the page opened). Pinned and held ones stay,
+## and so do the [param protect] hashes (the content a sync is making room for).
 ## Returns `{freed, candidates}`.
-static func evict(store: RefCounted, target: int) -> Dictionary:
+static func evict(store: RefCounted, target: int, protect: PackedStringArray = PackedStringArray()) -> Dictionary:
 	var index: Dictionary = store._index
 	var pinned: Dictionary = store.packs.pinned_hashes()
 	var fresh: Array = []
 	var stale: Array = []
 	for h in index:
-		if pinned.has(h):
+		if pinned.has(h) or protect.has(h):
 			continue
 		if (index[h]["refs"] as Array).is_empty():
 			fresh.append(h)

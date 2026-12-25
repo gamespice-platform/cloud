@@ -10,7 +10,7 @@ const WORK := "user://gs_cloud_held"
 const ID := "held_test/game"
 const VERSION := "1.0.0"
 const OBJ := 1024
-const CHECKS := 18
+const CHECKS := 22
 
 var _failures := 0
 var _checks := 0
@@ -24,6 +24,7 @@ func _ready() -> void:
 	GSPaths.remove_tree(WORK)
 	await _store_section()
 	await _sync_section()
+	await _own_files_section()
 	_check("every check ran", _checks + 1 == CHECKS, "%d of %d" % [_checks + 1, CHECKS])
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -173,6 +174,40 @@ func _sync_section() -> void:
 	cdn.stop()
 
 
+## A full cache makes room for the rest of a pack without evicting the files of that pack it already has.
+func _own_files_section() -> void:
+	_held.clear()
+	var cdn: Node = TestServer.new()
+	cdn.root = WORK.path_join("pub")
+	add_child(cdn)
+	if not cdn.start(0).ok:
+		_check("server", false)
+		return
+	var cache := WORK.path_join("own")
+	var first := await _client(cache, cdn)
+	var got: GSResult = await first.ensure(StringName(ID), VERSION)
+	_check("the pack is cached", got.ok, str(got.error))
+	var hashes: Array = first.store._index.keys()
+	var other := await _commit(first.store, 11)
+	# As after a download cut short: nothing claims the files that arrived, so eviction takes them before another pack's.
+	for h in hashes:
+		first.store._index[h]["refs"] = []
+	first.store._index[other]["refs"] = ["held_test/other@1.0.0"]
+	first.store.remove_object(str(hashes[0]))
+	first.store._forget(str(hashes[0]))
+	var limit: int = first.store.total_bytes()
+	first.store.flush_index()
+	_remove(first)
+
+	var second := await _client(cache, cdn, limit)
+	var again: GSResult = await second.ensure(StringName(ID), VERSION)
+	_check("a nearly full cache still completes the pack", again.ok, str(again.error))
+	_check("every file of it is here", hashes.all(func(h: String) -> bool: return second.store.has(h)))
+	_check("another pack's object made the room", not second.store.has(other))
+	_remove(second)
+	cdn.stop()
+
+
 func _count(cdn: Node, what: String) -> int:
 	var n := 0
 	for line in cdn.log:
@@ -190,9 +225,11 @@ func _objects(cdn: Node) -> int:
 	return n
 
 
-func _client(cache: String, cdn: Node) -> GSCloudClient:
+func _client(cache: String, cdn: Node, limit := 0) -> GSCloudClient:
 	var config := GSCloudConfig.new()
 	config.cache_dir = cache
+	if limit > 0:
+		config.cache_bytes = limit
 	config.require_signed_manifests = false
 	config.file_timeout_sec = 5.0
 	var client := GSCloudClient.new()

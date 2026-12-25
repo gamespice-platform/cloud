@@ -389,13 +389,13 @@ func shortfall(incoming: int = 0) -> int:
 
 ## Evicts unreferenced objects, least recently used first; returns the bytes freed.
 ## Referenced objects are never evicted, so a cache full of them cannot shrink: [method prune] reports
-## the shortfall and the caller decides whether to proceed or refuse the download.
-func prune(need_bytes: int = 0) -> GSResult:
+## the shortfall and the caller decides whether to proceed or refuse the download. [param protect] hashes are never evicted.
+func prune(need_bytes: int = 0, protect: PackedStringArray = PackedStringArray()) -> GSResult:
 	var target := shortfall(need_bytes)
 	if target <= 0:
 		return GSResult.success(0)
 
-	var ev := _Eviction.evict(self, target)
+	var ev := _Eviction.evict(self, target, protect)
 	var freed: int = ev["freed"]
 	var candidates: Array = ev["candidates"]
 
@@ -421,11 +421,11 @@ func prune(need_bytes: int = 0) -> GSResult:
 
 ## Makes the browser's measured free space cover [param incoming] bytes by evicting what nothing in this process holds (other maps'
 ## content), whatever the ceiling says. `{fits, free, freed}`: `free` is -1 when the space cannot be measured, which counts as fitting. Await it.
-func make_room(incoming: int) -> Dictionary:
+func make_room(incoming: int, protect: PackedStringArray = PackedStringArray()) -> Dictionary:
 	var free := await free_bytes()
 	if free < 0 or free >= incoming:
 		return {"fits": true, "free": free, "freed": 0}
-	var freed: int = _Eviction.evict(self, incoming - free)["freed"]
+	var freed: int = _Eviction.evict(self, incoming - free, protect)["freed"]
 	var after := await free_bytes()
 	if after < 0:
 		return {"fits": true, "free": after, "freed": freed}
