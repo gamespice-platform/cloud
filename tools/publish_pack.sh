@@ -177,6 +177,10 @@ if [ "$CMD" = publish ] && [ -n "$SRC" ]; then
     GARGS=(); for ((i=0; i<${#ARGS[@]}; i++)); do case "${ARGS[i]}" in --id|--exclude-dir) GARGS+=("${ARGS[i]}" "${ARGS[i+1]}") ;; esac; done
     python3 -I "$HERE/tools/check_valve_files.py" "$SRC" "${GARGS[@]}" >&2 || { echo "publish_pack: refusing to publish: the pack holds Valve-origin files (listed above). Nothing was sent." >&2; exit 1; }
 fi
+# A converted map whose world still names the repository's model store draws no library props (hand-staged surf dev.3).
+if [ "$CMD" = publish ] && [ -n "$SRC" ] && [ -z "$SRCLOCK" ] && [ -d "$SRC/worlds" ]; then
+    python3 -I "$HERE/tools/check_world_models.py" "$SRC" >&2 || { echo "publish_pack: refusing to publish: a world's library models are not in the pack (listed above). Nothing was sent." >&2; exit 1; }
+fi
 # No `exec` below: it replaces the shell, so the EXIT trap never ran and every call leaked $TMP
 # (token file, import log, and the whole <out>/bundles + objects tree, GBs on tmpfs).
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT

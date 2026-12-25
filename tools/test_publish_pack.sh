@@ -248,6 +248,8 @@ fi
 chk "ps1 re-imports a stale class cache" "grep -q 'LastWriteTime -gt' '$HERE/publish_pack.ps1'"
 python3 -I "$HERE/test_check_valve_files.py" >/dev/null 2>&1
 chk "check_valve_files unit tests" "[ $? -eq 0 ]"
+python3 -I "$HERE/test_check_world_models.py" >/dev/null 2>&1
+chk "check_world_models unit tests" "[ $? -eq 0 ]"
 # smoke gate: green stub passes with id and version; a red stub fails the publish loudly; a missing script fails
 echo gate1 > src/c.txt
 pub --version 1.2.0 --lock-optional; chk "gate green: publish exits 0 and gate got --id demo --expect 1.2.0" "[ \$? -eq 0 ] && grep -q 'gate gate --id demo --expect 1.2.0' gatelog"
