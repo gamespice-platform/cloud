@@ -30,7 +30,7 @@ static func client_id(cache_dir: String) -> String:
 		return id
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
-		GSLog.warn(CHANNEL, "browser id not kept", {"error": FileAccess.get_open_error()})
+		GSLog.warn(CHANNEL, "browser id not kept", {"error": FileAccess.get_open_error()})  # perf-lint: allow alloc only when the file cannot be written
 		return ""
 	id = Crypto.new().generate_random_bytes(CLIENT_ID_BYTES).hex_encode()  # perf-lint: allow alloc once per browser
 	f.store_string(id)
