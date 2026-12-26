@@ -5,8 +5,8 @@ extends Control
 
 const WORK := "user://gs_cloud_inventory_demo"
 const OBJ := 1024
-const SECTIONS := 8
-const CHECKS := 92
+const SECTIONS := 9
+const CHECKS := 97
 
 @onready var _output: RichTextLabel = $Output
 
@@ -33,6 +33,7 @@ func _run() -> void:
 	await _section_bridge()
 	await _section_review()
 	await _section_site_report()
+	await _section_deferred()
 
 	_check("every section ran to its last line", _completed == _entered and _entered == SECTIONS,
 		"%d of %d" % [_completed, SECTIONS])
@@ -371,6 +372,40 @@ func _section_site_report() -> void:
 	var plain := await bridge.handle({"dot": "gs-inventory", "op": "sync", "id": 32}, site)
 	_check("sync with nothing pending just reports", plain["ok"] == true and (plain["value"]["packs"] as Array).size() == 2)
 	store.close()
+	_done()
+
+
+## A delete asked for while the pack is mounted: the next session carries it out and tells the site, once.
+func _section_deferred() -> void:
+	_section("[b]9. a delete of a mounted pack runs at the next open[/b]")
+	var first := await _open("g", 0)
+	var h := _put(first, 70)
+	first.record_pack(_manifest("dm", "1", "map", "dg", [h]))
+	first.in_use_fn = func(_key: String) -> bool: return true
+	var ask: Array = [{"packId": "dm", "version": "1", "action": "delete"}]
+	GSCloudInventoryReport.apply_pending(first, ask)
+	_check("kept while mounted", first.has(h))
+	first.close()
+
+	var second := await _open("g", 0)
+	_check("deleted at the next open", not second.has(h) and second.inventory().is_empty())
+	# Downloaded again before the first report: the old request must not reach it.
+	_put(second, 70)
+	second.record_pack(_manifest("dm", "1", "map", "dg", [h]))
+	second.in_use_fn = func(_key: String) -> bool: return true
+	var after := GSCloudInventoryReport.apply_pending(second, ask)
+	_check("acknowledged, not deleted again", (after["ack"] as Array).size() == 1 and after["refused"] == 0 and second.has(h))
+	second.close()
+
+	var third := await _open("g", 0)
+	_check("the new download survives", third.has(h) and (GSCloudInventoryReport.apply_pending(third, [])["ack"] as Array).is_empty())
+	third.in_use_fn = func(_key: String) -> bool: return true
+	GSCloudInventoryReport.apply_pending(third, ask)
+	GSCloudInventoryReport.apply_pending(third, [])
+	third.close()
+	var fourth := await _open("g", 0)
+	_check("a request the site dropped is forgotten", fourth.has(h))
+	fourth.close()
 	_done()
 
 

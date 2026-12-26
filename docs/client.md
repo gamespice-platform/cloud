@@ -74,5 +74,5 @@ The `mounted` line carries where the mount's time went, in msec: `build_ms` (ass
 
 - A change takes effect at the next start, which moves the downloads (rename, else copy then delete).
 - Folder missing or not writable, or a move that fails: the old or default folder is used and `storage_notice()` says why. Nothing is deleted.
-- The 4 GiB default `cache_bytes` is lifted for these clients, so downloaded maps are not evicted. A limit you set stays. The app's "Clear game downloads" clears only its own `game-cache`, not a folder the player picked.
+- The 4 GiB default `cache_bytes` is lifted for these clients, so downloaded maps are not evicted. A limit you set stays. A folder picked outside the launcher's is recorded as a line in `<launcher folder>/elsewhere.txt`, which the app reads so "Clear game downloads" empties it too.
 - A menu adds the control with `ui/gs_cloud_location_row.gd` (`build(kit) -> Control`). Check: `examples/location_selftest.tscn`.

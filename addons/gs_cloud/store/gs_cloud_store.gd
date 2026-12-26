@@ -16,6 +16,7 @@ const _Eviction := preload("gs_cloud_store_eviction.gd")
 const _Sweep := preload("gs_cloud_store_sweep.gd")
 const _Packs := preload("gs_cloud_store_packs.gd")
 const _Verify := preload("gs_cloud_store_verify.gd")
+const _Deferred := preload("gs_cloud_store_deferred.gd")
 
 ## Index schema version.
 const INDEX_VERSION := 1
@@ -76,6 +77,7 @@ func open() -> GSResult:
 
 	_load_index()
 	packs.load_file()
+	_Deferred.run(self)
 	if config.sweep_ephemeral_on_open:
 		_Sweep.sweep(self)
 	await _resolve_limit()

@@ -36,6 +36,8 @@ func _ready() -> void:
 	_check(FileAccess.file_exists(root.path_join("launcher/objects/ab/abcd")), "nothing moves before the next start")
 	location.reset()
 	_check(await _folder(location, launcher) == moved_to, "the player's folder wins over the launcher's")
+	var told := FileAccess.get_file_as_string(launcher.path_join(location.ELSEWHERE))
+	_check(told.strip_edges() == ProjectSettings.globalize_path(moved_to).simplify_path(), "the launcher is told the folder")
 	_check(FileAccess.get_file_as_string(moved_to.path_join("objects/ab/abcd")) == "map", "downloads moved")
 	_check(FileAccess.file_exists(moved_to.path_join("partial/x.part")), "partial downloads moved")
 	_check(not FileAccess.file_exists(root.path_join("launcher/index.json")), "old copy gone")

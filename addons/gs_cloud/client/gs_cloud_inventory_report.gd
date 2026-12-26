@@ -6,6 +6,7 @@ extends RefCounted
 ## ([GSCloudInventoryBridge]'s `sync` op for the shell). Schema: website-city docs/api/content-inventory.md.
 
 const CHANNEL := "cloud.inventory"
+const _Deferred := preload("../store/gs_cloud_store_deferred.gd")
 ## The site's default limit on packs in one report; see [member GSCloudConfig.inventory_max_packs].
 const MAX_PACKS := 2000
 const MAX_SCOPES := 32
@@ -60,11 +61,15 @@ static func body(inventory: Array, ack: Array = [], max_packs: int = MAX_PACKS) 
 
 ## Carries out the site's [param pending] (`[{packId, version, action}]`) on [param store] and returns `{done, refused, ack}`: counts, plus the actions to acknowledge. A refusal a restart
 ## will not cure (the pack is unknown here) is acknowledged, or its row would stay pending for ever; one caused by the pack being mounted or pinned ([code]CODE_STATE[/code]) is not, so it runs
-## again on the next report. An unknown action is skipped. Delete never forces: a pinned pack is refused until the site unpins it. Pin and unpin cover every version of the id.
+## again on the next report; a delete refused that way also runs at the store's next open. An unknown action is skipped. Delete never forces: a pinned pack is refused until the site unpins it. Pin and unpin cover every version of the id.
 static func apply_pending(store: GSCloudStore, pending: Array) -> Dictionary:
 	var done := 0
 	var refused := 0
-	var ack: Array = []
+	var ack: Array = _Deferred.take_acks(store)
+	var settled := {}  # perf-lint: allow alloc once an inventory sync
+	for a: Dictionary in ack:
+		settled["%s\n%s" % [a.get("packId", ""), a.get("version", "")]] = true  # perf-lint: allow string_build once an inventory sync
+	var later: Array[Dictionary] = []  # perf-lint: allow alloc once an inventory sync
 	for p in pending:
 		if not (p is Dictionary):
 			continue
@@ -72,6 +77,9 @@ static func apply_pending(store: GSCloudStore, pending: Array) -> Dictionary:
 		var id := str(p.get("packId", ""))
 		var version := str(p.get("version", ""))
 		if not ACTIONS.has(action) or id == "":
+			continue
+		# Already deleted at open: the request is older than the acknowledgement, and the pack may be downloaded again.
+		if action == "delete" and settled.has("%s\n%s" % [id, version]):  # perf-lint: allow string_build once an inventory sync
 			continue
 		var res: GSResult
 		match action:
@@ -88,6 +96,9 @@ static func apply_pending(store: GSCloudStore, pending: Array) -> Dictionary:
 		GSLog.warn(CHANNEL, "pending action refused", {"action": action, "pack": id, "code": res.error.code})
 		if res.error.code != GSError.CODE_STATE:
 			ack.append({"packId": id, "version": version, "action": action})
+		elif action == "delete":
+			later.append({"packId": id, "version": version})
+	_Deferred.keep(store, later)
 	return {"done": done, "refused": refused, "ack": ack}
 
 

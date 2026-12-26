@@ -14,6 +14,9 @@ const ENTRIES: PackedStringArray = [
 	"objects", "packs", "built", "partial", "manifests",
 	"index.json", "inventory.json", "mirrors_seen.json",
 ]
+## In the launcher's folder: one line per folder outside it that players chose, so the launcher's
+## "clear downloads" reaches them too.
+const ELSEWHERE := "elsewhere.txt"
 const DEFAULT_CACHE_BYTES := 4 * 1024 * 1024 * 1024
 
 ## Test seams.
@@ -136,7 +139,24 @@ static func resolve() -> String:
 		cfg.set_value("storage", "move_from", "")
 		cfg.save(prefs_path)
 	_active = target
+	_tell_launcher()
 	return _active
+
+
+static func _tell_launcher() -> void:
+	if _launcher == "" or _same(_launcher, _active):
+		return
+	var path := _launcher.path_join(ELSEWHERE)
+	var dir := _shown(_active).simplify_path()
+	var known := FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
+	if dir in known.split("\n", false):
+		return
+	DirAccess.make_dir_recursive_absolute(_launcher)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		GSLog.warn("cloud", "cannot tell the launcher where downloads are kept: %s" % path)
+		return
+	file.store_string(known + dir + "\n")
 
 
 ## Test seam: forgets what this process resolved.
