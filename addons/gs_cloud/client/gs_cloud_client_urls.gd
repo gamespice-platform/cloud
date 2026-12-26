@@ -4,6 +4,8 @@ extends Node
 ## Where a [GSCloudClient] looks for manifests: the base lists, the URL templates and their expansion. A base
 ## layer so the client stays inside the size budget; nothing here is used on its own.
 
+const _Location := preload("../gs_cloud_location.gd")
+
 ## A manifest could not be fetched; the kept copy was used (offline start). [param detail] lists each address tried and why.
 signal manifest_from_cache(manifest: GSCloudManifest, detail: String)
 
@@ -119,3 +121,15 @@ static func _local_manifest_path(manifest_url: String) -> String:
 		manifest_url.trim_prefix("file://") if manifest_url.begins_with("file://")
 		else manifest_url
 	)
+
+
+## Environment, command line, then the desktop player's download folder (gs_cloud_location.gd).
+func _apply_overrides(cfg: GSCloudConfig) -> void:
+	cfg.apply_env()
+	cfg.apply_cli()
+	await _Location.apply(cfg)
+
+
+## Why the player's download folder is not in use, or empty.
+func storage_notice() -> String:
+	return _Location.notice

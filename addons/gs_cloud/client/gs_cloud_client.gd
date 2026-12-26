@@ -164,8 +164,7 @@ func start() -> GSResult:
 		if not loaded.ok:
 			return _fail(loaded.error)
 
-	config.apply_env()
-	config.apply_cli()
+	await _apply_overrides(config)
 	var valid := config.validate()
 	if not valid.ok:
 		return _fail(valid.error)

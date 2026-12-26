@@ -61,3 +61,18 @@ Warm-up is tunable by project settings, all optional: `gs_cloud/warm/budget_msec
 **A warm list** (API 32) keeps the cover from waiting on scripts the scene does not need before it opens (on FC about 17% of the 771 it warmed, 2 to 2.5 s of a 13.4 s warm on staging02). A pack ships a text file at its root, named by `gs_cloud/warm/list_file` (default `warm.txt`; "" turns the list off), one script path per line, relative to the pack root (`#` starts a comment, only `.gd` lines count, a path the pack does not hold is looked up under `res://`, for an addon the host ships). `warm_content` then blocks only on the listed scripts, still addon classes first, and leaves the rest to compile at first use (API 41, `gs_cloud/warm/unlisted` = `lazy`, the default): they wait in the loader's `unlisted`, and a game that would rather compile them while idle calls `loader.load_unlisted(tree, budget_msec)` once it is showing. `background` restores the old behaviour, every unlisted script compiled right after the cover drops at `background_budget_msec`, which on the single web thread competed with FC's first seconds. With a list the class prewarm during the download also takes only the classes the list names. A listed script it had not found by scan blocks too. A pack without the file warms everything, as before. The `scripts warmed` line reports `listed` (-1 = no list) and `unlisted`. Make the list with `GSCloudSliceLoader.cached_scripts(root = "res://", GSCloudClient.WARM_SKIP_DIRS)`: call it when the scene becomes playable, in a native run (threads, so nothing was warmed ahead and the cache holds only what the scene loaded), and write the result one path per line. Every game records it the same way with the shared recorder, from the game's root: `hv . scene res://addons/gs_cloud/warm/gs_cloud_warm_record.tscn` prints the list as `WARM_LIST <path>` lines (`--out warm.txt` writes it where the run keeps files; `--scene` picks another scene than game.yml's `client_scene`). Re-record when the game's scripts change: a stale list only moves compiles between the cover and the first frames, it never breaks a load.
 
 The `mounted` line carries where the mount's time went, in msec: `build_ms` (assembling or reusing the pack), `load_ms` (`load_resource_pack`), `check_ms` (the prefix check), `uids_ms` (UID registration) and `index_ms` (the store's references and index).
+
+## Where downloads are kept (desktop)
+
+| Case | Folder |
+| --- | --- |
+| The player picked one in Settings | that folder (a `gamespice-downloads` subfolder if it holds other files), over either row below |
+| Launched by the GameSpice app (it passes `--cloud-cache-dir=<app data>/game-cache`; any absolute disk path from `--cloud-cache-dir`, `GS_CLOUD_CACHE_DIR` or the config file) | that folder |
+| Run locally | `user://gs_cloud` |
+| A `user://` folder the game set (the shell's `--content-cache off` session cache) | as set, never overridden |
+| Web, mobile, a server | unchanged |
+
+- A change takes effect at the next start, which moves the downloads (rename, else copy then delete).
+- Folder missing or not writable, or a move that fails: the old or default folder is used and `storage_notice()` says why. Nothing is deleted.
+- The 4 GiB default `cache_bytes` is lifted for these clients, so downloaded maps are not evicted. A limit you set stays. The app's "Clear game downloads" clears only its own `game-cache`, not a folder the player picked.
+- A menu adds the control with `ui/gs_cloud_location_row.gd` (`build(kit) -> Control`). Check: `examples/location_selftest.tscn`.

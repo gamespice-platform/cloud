@@ -109,5 +109,7 @@ extends RefCounted
 #     derived from groups.json; packs published before 25 sent every map's meshes to a client that asked for one. Additive.
 # 51: GSCloudFile.is_unread_texture: a browser or Mac whose GPU reads the desktop copy of a texture (`.s3tc.ctex`, `.bptc.ctex`) no longer
 #     downloads the phone copy (`.etc2.ctex`, `.astc.ctex`) beside it. Additive.
-const LEVEL := 51
+# 52: desktop download location: gs_cloud_location.gd (the player's folder, or the launcher's --cloud-cache-dir, moving downloads), ui/gs_cloud_location_row.gd,
+# GSCloudClient.storage_notice; a relocated desktop client has no default cache size limit.
+const LEVEL := 52
 const OLDEST := 1
