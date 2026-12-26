@@ -111,6 +111,7 @@ extends RefCounted
 #     downloads the phone copy (`.etc2.ctex`, `.astc.ctex`) beside it. Additive.
 # 52: desktop download location: gs_cloud_location.gd (the player's folder, or the launcher's --cloud-cache-dir, moving downloads), ui/gs_cloud_location_row.gd,
 # GSCloudClient.storage_notice; a relocated desktop client has no default cache size limit.
-# 53: a delete the account site asks for while its content is mounted is carried out at the store's next open, then acknowledged. Additive.
+# 53: a delete the account site asks for while its content is mounted is carried out at the store's next open, then acknowledged. The bridge's `sync` reply names
+#     the browser (`client`, GSCloudInventoryReport.client_id). Additive.
 const LEVEL := 53
 const OLDEST := 1

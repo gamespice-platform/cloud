@@ -6,7 +6,7 @@ extends Control
 const WORK := "user://gs_cloud_inventory_demo"
 const OBJ := 1024
 const SECTIONS := 9
-const CHECKS := 97
+const CHECKS := 99
 
 @onready var _output: RichTextLabel = $Output
 
@@ -245,6 +245,11 @@ func _section_bridge() -> void:
 	_check("clear_all uses the host hook", all["ok"] == true and hit[0])
 	var json := JSON.stringify(list)
 	_check("replies are JSON-safe", json != "" and JSON.parse_string(json) is Dictionary)
+
+	var synced := await bridge.handle({"dot": "gs-inventory", "op": "sync", "id": 18, "pending": []}, site)
+	var cid := str((synced.get("value", {}) as Dictionary).get("client", ""))
+	_check("sync names this browser, the same on the next visit", cid.length() == 32 and cid == GSCloudInventoryReport.client_id(store.config.cache_dir))
+	_check("another store is another browser", cid != GSCloudInventoryReport.client_id(store.config.cache_dir + "-other"))
 	store.close()
 	_done()
 

@@ -78,6 +78,7 @@ func _run(op: String, m: Dictionary) -> GSResult:
 			var report := GSCloudInventoryReport.body(store.inventory(), applied["ack"], store.config.inventory_max_packs)
 			report["done"] = applied["done"]
 			report["refused"] = applied["refused"]
+			report["client"] = GSCloudInventoryReport.client_id(store.config.cache_dir)
 			return GSResult.success(report)
 		"clear_all":
 			if clear_all_fn.is_valid():

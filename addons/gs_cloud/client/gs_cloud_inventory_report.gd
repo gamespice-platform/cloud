@@ -16,6 +16,27 @@ const MAX_NAME := 200
 const MAX_KIND := 40
 const MAX_GAME := 120
 const ACTIONS: PackedStringArray = ["delete", "pin", "unpin"]
+## Random bytes in [method client_id]; the site wants twice as many lowercase hex characters.
+const CLIENT_ID_BYTES := 16
+
+
+## This store's own id in the site's inventory, so two browsers (or two sites) of one account never overwrite each other's rows. Made once and kept beside
+## [param cache_dir], not inside it: clearing the downloads must not turn this browser into a new one. "" when it cannot be kept, since an id that changes at
+## every visit would leave one dead entry per visit on the account.
+static func client_id(cache_dir: String) -> String:
+	var path := cache_dir.trim_suffix("/") + ".client_id"  # perf-lint: allow string_build once a sync, on the bridge
+	var id := FileAccess.get_file_as_string(path).strip_edges()
+	if id.length() == CLIENT_ID_BYTES * 2 and id.is_valid_hex_number() and id == id.to_lower():
+		return id
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		GSLog.warn(CHANNEL, "browser id not kept", {"error": FileAccess.get_open_error()})
+		return ""
+	id = Crypto.new().generate_random_bytes(CLIENT_ID_BYTES).hex_encode()  # perf-lint: allow alloc once per browser
+	f.store_string(id)
+	f.close()
+	GSWeb.sync_filesystem()
+	return id
 
 
 ## The report body for [param inventory] (a [method GSCloudStore.inventory] result) and [param ack]
