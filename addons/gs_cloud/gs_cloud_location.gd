@@ -12,11 +12,13 @@ const SUBDIR := "gamespice-downloads"
 ## What the store writes under its cache_dir. Anything else there (workshop, settings) stays put.
 const ENTRIES: PackedStringArray = [
 	"objects", "packs", "built", "partial", "manifests",
-	"index.json", "inventory.json", "mirrors_seen.json",
+	"index.json", "inventory.json", "mirrors_seen.json", "inventory_deferred.json",
 ]
 ## In the launcher's folder: one line per folder outside it that players chose, so the launcher's
 ## "clear downloads" reaches them too.
 const ELSEWHERE := "elsewhere.txt"
+## The lists two stores are merged by, instead of one overwriting the other.
+const MERGED: PackedStringArray = ["index.json", "inventory.json", "inventory_deferred.json"]
 const DEFAULT_CACHE_BYTES := 4 * 1024 * 1024 * 1024
 
 ## Test seams.
@@ -72,7 +74,9 @@ static func writable(dir: String) -> bool:
 static func set_chosen(dir: String) -> GSResult:
 	var target := dir.strip_edges()
 	if target != "":
-		target = _own_folder(target.simplify_path())
+		target = target.simplify_path()
+		if not _same_folder(target, current()):
+			target = _own_folder(target)
 		if not target.is_absolute_path() or not writable(target):
 			return GSResult.fail(GSError.CODE_IO, "That folder cannot be written to.", target)
 	var cfg := ConfigFile.new()
@@ -81,10 +85,11 @@ static func set_chosen(dir: String) -> GSResult:
 	var pending := str(cfg.get_value("storage", "move_from", ""))
 	var from := pending if _active == "" and pending != "" else current()
 	var to := target if target != "" else default_dir()
-	if _inside(to, from) or _inside(from, to):
+	var same := _same_folder(from, to)
+	if not same and (_under(to, from) or _under(from, to)):
 		return GSResult.fail(GSError.CODE_INVALID, "Pick a folder outside the current one.", to)
 	cfg.set_value("storage", "dir", target)
-	cfg.set_value("storage", "move_from", "" if _same(from, to) else from)
+	cfg.set_value("storage", "move_from", "" if same else from)
 	var err := cfg.save(prefs_path)
 	if err != OK:
 		return GSResult.fail(GSError.CODE_IO, "The setting could not be saved.", error_string(err))
@@ -130,12 +135,15 @@ static func resolve() -> String:
 		GSLog.warn("cloud", notice)
 		_active = fallback
 		return _active
-	if from != "" and not _same(from, target):
-		if not await _move(from, target):
+	if from != "" and not _same_folder(from, target):
+		# The launcher's folder holds every game's downloads: one game takes a copy, the rest keep theirs.
+		var shared := _launcher != "" and _same_folder(from, _launcher)
+		if not await _move(from, target, shared):
 			notice = "Downloads could not be moved to %s. Still using %s." % [_shown(target), _shown(from)]
 			GSLog.warn("cloud", notice)
 			_active = from
 			return _active
+	if from != "":
 		cfg.set_value("storage", "move_from", "")
 		cfg.save(prefs_path)
 	_active = target
@@ -175,24 +183,65 @@ static func _same(a: String, b: String) -> bool:
 	return _shown(a).simplify_path() == _shown(b).simplify_path()
 
 
-static func _inside(dir: String, parent: String) -> bool:
-	return _shown(dir).simplify_path().begins_with(_shown(parent).simplify_path() + "/")
+## Whether two spellings reach one folder (another letter case, a link). Strings cannot tell, and a
+## "move" between them would copy each file onto itself and then delete it: write and look.
+static func _same_folder(a: String, b: String) -> bool:
+	if _same(a, b):
+		return true
+	if not DirAccess.dir_exists_absolute(a) or not DirAccess.dir_exists_absolute(b):
+		return false
+	var probe := ".gs_same_%d" % Time.get_ticks_usec()
+	var file := FileAccess.open(a.path_join(probe), FileAccess.WRITE)
+	if file == null:
+		return false
+	file.close()
+	var seen := FileAccess.file_exists(b.path_join(probe))
+	DirAccess.remove_absolute(a.path_join(probe))
+	return seen
 
 
+## Whether [param dir] is somewhere below [param parent], by any spelling.
+static func _under(dir: String, parent: String) -> bool:
+	var at := _shown(dir).simplify_path()
+	while at != at.get_base_dir():
+		at = at.get_base_dir()
+		if _same_folder(at, parent):
+			return true
+	return false
+
+
+## [param dir] when it is empty or already holds nothing but a store; else a subfolder of it, since
+## clearing the downloads removes whatever carries a store's names.
 static func _own_folder(dir: String) -> String:
-	if dir.get_file() == SUBDIR or FileAccess.file_exists(dir.path_join("index.json")):
+	if dir.get_file() == SUBDIR:
 		return dir
 	var access := DirAccess.open(dir)
 	if access == null:
 		return dir
 	access.include_hidden = true
-	if access.get_files().is_empty() and access.get_directories().is_empty():
+	var names := access.get_files()
+	names.append_array(access.get_directories())
+	if names.is_empty():
 		return dir
-	return dir.path_join(SUBDIR)
+	var index: Dictionary = _json(dir.path_join("index.json"))
+	if not (index.has("version") and index.get("objects") is Dictionary):
+		return dir.path_join(SUBDIR)
+	for name in names:
+		if name != ELSEWHERE and not ENTRIES.has(name):
+			return dir.path_join(SUBDIR)
+	return dir
 
 
-## Renames where it can, else copies; originals are deleted only once everything arrived.
-static func _move(from: String, to: String) -> bool:
+static func _json(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return parsed if parsed is Dictionary else {}
+
+
+## Renames where it can, else copies; originals are deleted only once everything arrived, and never
+## with [param keep]. A store already at [param to] keeps its records: the two lists are merged.
+static func _move(from: String, to: String, keep: bool) -> bool:
 	var renamed: PackedStringArray = []
 	var copied: PackedStringArray = []
 	for entry in ENTRIES:
@@ -202,7 +251,14 @@ static func _move(from: String, to: String) -> bool:
 		if not is_dir and not FileAccess.file_exists(src):
 			continue
 		var taken := FileAccess.file_exists(dst) or DirAccess.dir_exists_absolute(dst)
-		if not taken and DirAccess.rename_absolute(src, dst) == OK:
+		if taken and not is_dir and MERGED.has(entry):
+			if not _merge(src, dst):
+				for back in renamed:
+					DirAccess.rename_absolute(to.path_join(back), from.path_join(back))
+				return false
+			copied.append(entry)
+			continue
+		if not keep and not taken and DirAccess.rename_absolute(src, dst) == OK:
 			renamed.append(entry)
 			continue
 		var ok: bool = await _copy(src, dst, is_dir)
@@ -211,9 +267,46 @@ static func _move(from: String, to: String) -> bool:
 				DirAccess.rename_absolute(to.path_join(back), from.path_join(back))
 			return false
 		copied.append(entry)
-	for entry in copied:
-		_remove(from.path_join(entry))
+	if not keep:
+		for entry in copied:
+			_remove(from.path_join(entry))
 	return true
+
+
+static func _merge(src: String, dst: String) -> bool:
+	var into := _json(dst)
+	var add := _json(src)
+	# An unreadable list on either side is rebuilt from the objects or replaced by the readable one.
+	if add.is_empty():
+		return true
+	if into.is_empty():
+		return DirAccess.copy_absolute(src, dst) == OK
+	_union(into, add)
+	var file := FileAccess.open(dst, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(into))
+	file.close()
+	return true
+
+
+## Both stores' records: keys and list items are added, the later time and a set pin win.
+static func _union(into: Dictionary, add: Dictionary) -> void:
+	for key: Variant in add:
+		var mine: Variant = into.get(key)
+		var theirs: Variant = add[key]
+		if not into.has(key):
+			into[key] = theirs
+		elif mine is Dictionary and theirs is Dictionary:
+			_union(mine as Dictionary, theirs as Dictionary)
+		elif mine is Array and theirs is Array:
+			for item: Variant in (theirs as Array):
+				if not (mine as Array).has(item):
+					(mine as Array).append(item)
+		elif key == "used" or key == "last_used":
+			into[key] = maxf(float(mine), float(theirs))
+		elif key == "pinned":
+			into[key] = bool(mine) or bool(theirs)
 
 
 static func _copy(src: String, dst: String, is_dir: bool) -> bool:

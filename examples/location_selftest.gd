@@ -40,7 +40,15 @@ func _ready() -> void:
 	_check(told.strip_edges() == ProjectSettings.globalize_path(moved_to).simplify_path(), "the launcher is told the folder")
 	_check(FileAccess.get_file_as_string(moved_to.path_join("objects/ab/abcd")) == "map", "downloads moved")
 	_check(FileAccess.file_exists(moved_to.path_join("partial/x.part")), "partial downloads moved")
-	_check(not FileAccess.file_exists(root.path_join("launcher/index.json")), "old copy gone")
+	_check(FileAccess.file_exists(root.path_join("launcher/index.json")), "the launcher's shared folder keeps its copy")
+
+	var second := root.path_join("second")
+	location.set_chosen(second)
+	location.reset()
+	await _folder(location, launcher)
+	_check(FileAccess.get_file_as_string(second.path_join("objects/ab/abcd")) == "map", "downloads moved again")
+	_check(not FileAccess.file_exists(moved_to.path_join("index.json")), "the player's old copy is gone")
+	moved_to = second
 
 	_check(not location.set_chosen(moved_to.path_join("objects/inner")).ok, "a folder inside the current one is refused")
 	_put(root.path_join("file"), "x")
@@ -53,9 +61,57 @@ func _ready() -> void:
 	_check(control != null and control.get_child_count() == 3, "the settings row builds")
 	control.free()
 
+	await _no_loss(location, root.path_join("loss"))
+
 	_wipe(root)
 	print("location_selftest: %d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## Other spellings of one folder, a player's own index.json, another store already at the target.
+func _no_loss(location: GDScript, root: String) -> void:
+	location.prefs_path = root.path_join("prefs.cfg")
+	location.default_path = root.path_join("appdata")
+	var launcher := root.path_join("launcher")
+	_put(launcher.path_join("objects/ab/one"), "one")
+	_put(launcher.path_join("index.json"), '{"version":1,"objects":{"one":{"size":3,"used":1,"refs":["a"]}}}')
+	_put(launcher.path_join("inventory.json"), '{"version":1,"packs":{"a@1":{"id":"a"}},"pinned_games":[]}')
+
+	await _folder(location, launcher)
+	var link := root.path_join("link")
+	if OS.get_name() != "Windows":
+		DirAccess.open(root).create_link(launcher, link)
+		_check(location.set_chosen(link).ok, "a link to the current folder is accepted")
+		location.reset()
+		await _folder(location, launcher)
+		_check(FileAccess.get_file_as_string(launcher.path_join("objects/ab/one")) == "one", "a link to the current folder loses nothing")
+		_check(not location.set_chosen(link.path_join("objects")).ok, "a folder inside it through a link is refused")
+		DirAccess.remove_absolute(link)
+		location.set_chosen("")
+
+	var theirs := root.path_join("theirs")
+	_put(theirs.path_join("index.json"), "{}")
+	_put(theirs.path_join("packs/keep.txt"), "mine")
+	location.reset()
+	await _folder(location, launcher)
+	var own: GSResult = location.set_chosen(theirs)
+	_check(own.ok and str(own.value) == theirs.path_join(location.SUBDIR), "someone's own index.json is not a store")
+
+	var other := root.path_join("other")
+	_put(other.path_join("objects/cd/two"), "two")
+	_put(other.path_join("index.json"), '{"version":1,"objects":{"two":{"size":3,"used":2,"refs":["b"]}}}')
+	_put(other.path_join("inventory.json"), '{"version":1,"packs":{"b@1":{"id":"b"}},"pinned_games":["g"]}')
+	location.reset()
+	await _folder(location, launcher)
+	_check(location.set_chosen(other).ok, "another store can be chosen")
+	location.reset()
+	await _folder(location, launcher)
+	var index: Variant = JSON.parse_string(FileAccess.get_file_as_string(other.path_join("index.json")))
+	_check(index is Dictionary and (index["objects"] as Dictionary).size() == 2, "both stores' objects are listed")
+	var book: Variant = JSON.parse_string(FileAccess.get_file_as_string(other.path_join("inventory.json")))
+	_check(book is Dictionary and (book["packs"] as Dictionary).size() == 2 and book["pinned_games"] == ["g"], "both stores' packs are listed")
+	_check(FileAccess.file_exists(other.path_join("objects/ab/one")), "the shared folder's files arrive")
+	_check(FileAccess.file_exists(launcher.path_join("objects/ab/one")), "the launcher's shared folder keeps them for other games")
 
 
 ## The cache_dir a desktop client would open when started with [param named].

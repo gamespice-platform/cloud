@@ -66,13 +66,14 @@ The `mounted` line carries where the mount's time went, in msec: `build_ms` (ass
 
 | Case | Folder |
 | --- | --- |
-| The player picked one in Settings | that folder (a `gamespice-downloads` subfolder if it holds other files), over either row below |
+| The player picked one in Settings | that folder (a `gamespice-downloads` subfolder unless it is empty or holds nothing but a store), over either row below |
 | Launched by the GameSpice app (it passes `--cloud-cache-dir=<app data>/game-cache`; any absolute disk path from `--cloud-cache-dir`, `GS_CLOUD_CACHE_DIR` or the config file) | that folder |
 | Run locally | `user://gs_cloud` |
 | A `user://` folder the game set (the shell's `--content-cache off` session cache) | as set, never overridden |
 | Web, mobile, a server | unchanged |
 
-- A change takes effect at the next start, which moves the downloads (rename, else copy then delete).
+- A change takes effect at the next start, which moves the downloads (rename, else copy then delete). A store already there keeps its records (the lists are merged). Another spelling of the current folder (letter case, a link) is not a move.
+- The launcher's folder is shared by every game, so moving out of it copies: the originals stay for the others until "Clear game downloads".
 - Folder missing or not writable, or a move that fails: the old or default folder is used and `storage_notice()` says why. Nothing is deleted.
 - The 4 GiB default `cache_bytes` is lifted for these clients, so downloaded maps are not evicted. A limit you set stays. A folder picked outside the launcher's is recorded as a line in `<launcher folder>/elsewhere.txt`, which the app reads so "Clear game downloads" empties it too.
 - A menu adds the control with `ui/gs_cloud_location_row.gd` (`build(kit) -> Control`). Check: `examples/location_selftest.tscn`.
