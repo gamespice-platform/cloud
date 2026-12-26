@@ -62,6 +62,8 @@ func _ready() -> void:
 	control.free()
 
 	await _no_loss(location, root.path_join("loss"))
+	await _two_games(location, root.path_join("two"))
+	await _unplugged(location, root.path_join("unplugged"))
 
 	_wipe(root)
 	print("location_selftest: %d passed, %d failed" % [_passed, _failed])
@@ -112,6 +114,57 @@ func _no_loss(location: GDScript, root: String) -> void:
 	_check(book is Dictionary and (book["packs"] as Dictionary).size() == 2 and book["pinned_games"] == ["g"], "both stores' packs are listed")
 	_check(FileAccess.file_exists(other.path_join("objects/ab/one")), "the shared folder's files arrive")
 	_check(FileAccess.file_exists(launcher.path_join("objects/ab/one")), "the launcher's shared folder keeps them for other games")
+
+
+## Two games pick one folder; one of them moves on.
+func _two_games(location: GDScript, root: String) -> void:
+	var shared := root.path_join("shared")
+	var games: PackedStringArray = [root.path_join("a"), root.path_join("b")]
+	for game in games:
+		location.prefs_path = game.path_join("prefs.cfg")
+		location.default_path = game.path_join("appdata")
+		DirAccess.make_dir_recursive_absolute(game)
+		location.reset()
+		location.set_chosen(shared)
+		_check(await _folder(location, location.DEFAULT) == shared, "both games pick one folder")
+	_put(shared.path_join("objects/ab/theirs"), "map")
+	# The other game has its own user://, which one process cannot have: list it by hand.
+	var users := FileAccess.get_file_as_string(shared.path_join(location.USERS))
+	_put(shared.path_join(location.USERS), users + "/home/other-game\n")
+	location.prefs_path = games[0].path_join("prefs.cfg")
+	location.default_path = games[0].path_join("appdata")
+	location.reset()
+	await _folder(location, location.DEFAULT)
+	var mine := root.path_join("mine")
+	location.set_chosen(mine)
+	location.reset()
+	await _folder(location, location.DEFAULT)
+	_check(FileAccess.file_exists(mine.path_join("objects/ab/theirs")), "a move out of a shared folder copies")
+	_check(FileAccess.file_exists(shared.path_join("objects/ab/theirs")), "the other game keeps its downloads")
+	_check(FileAccess.get_file_as_string(shared.path_join(location.USERS)).strip_edges() == "/home/other-game", "the mover leaves the folder's list")
+
+
+## The chosen drive is unplugged, the player presses "Use default", the drive comes back.
+func _unplugged(location: GDScript, root: String) -> void:
+	location.prefs_path = root.path_join("prefs.cfg")
+	location.default_path = root.path_join("appdata")
+	var drive := root.path_join("drive")
+	location.reset()
+	location.set_chosen(drive)
+	await _folder(location, location.DEFAULT)
+	_put(drive.path_join("objects/ab/kept"), "map")
+	DirAccess.rename_absolute(drive, root.path_join("pulled"))
+	location.reset()
+	await _folder(location, location.DEFAULT)
+	_check(location.set_chosen("").ok and location.away() == PackedStringArray([drive]), "leaving a missing drive remembers it")
+	location.reset()
+	await _folder(location, location.DEFAULT)
+	_check(location.notice.contains("cannot be reached"), "the player is told while it is gone")
+	DirAccess.rename_absolute(root.path_join("pulled"), drive)
+	location.reset()
+	await _folder(location, location.DEFAULT)
+	_check(FileAccess.get_file_as_string(root.path_join("appdata/objects/ab/kept")) == "map", "its downloads arrive when it is back")
+	_check(location.notice == "" and location.away().is_empty() and not FileAccess.file_exists(drive.path_join("objects/ab/kept")), "and it is then forgotten")
 
 
 ## The cache_dir a desktop client would open when started with [param named].

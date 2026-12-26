@@ -67,4 +67,7 @@ func _choose(dir: String) -> void:
 	if not result.ok:
 		_say(result.error.message)
 		return
-	_say("From the next start: %s. Downloaded maps are moved there." % ProjectSettings.globalize_path(str(result.value)))
+	var text := "From the next start: %s. Downloaded maps are moved there." % ProjectSettings.globalize_path(str(result.value))
+	for missing in _Location.away():
+		text += " Downloads in %s cannot be reached now. Reconnect it and they are brought over at a later start." % ProjectSettings.globalize_path(missing)
+	_say(text)

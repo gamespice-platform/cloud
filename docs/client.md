@@ -73,7 +73,8 @@ The `mounted` line carries where the mount's time went, in msec: `build_ms` (ass
 | Web, mobile, a server | unchanged |
 
 - A change takes effect at the next start, which moves the downloads (rename, else copy then delete). A store already there keeps its records (the lists are merged). Another spelling of the current folder (letter case, a link) is not a move.
-- The launcher's folder is shared by every game, so moving out of it copies: the originals stay for the others until "Clear game downloads".
+- The launcher's folder is shared by every game, so moving out of it copies: the originals stay for the others until "Clear game downloads". The same holds for a folder two games picked: each folder lists its users (`.gs_users`), and the originals are deleted only when the mover is the only one. Copying is safe, taking another game's downloads is not.
+- A folder left while out of reach ("Use default" or another pick with the drive unplugged) is remembered (`away()`), the player is told, and its downloads are brought over at the first start that finds it.
 - Folder missing or not writable, or a move that fails: the old or default folder is used and `storage_notice()` says why. Nothing is deleted.
 - The 4 GiB default `cache_bytes` is lifted for these clients, so downloaded maps are not evicted. A limit you set stays. A folder picked outside the launcher's is recorded as a line in `<launcher folder>/elsewhere.txt`, which the app reads so "Clear game downloads" empties it too.
 - A menu adds the control with `ui/gs_cloud_location_row.gd` (`build(kit) -> Control`). Check: `examples/location_selftest.tscn`.

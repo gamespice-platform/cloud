@@ -17,6 +17,9 @@ const ENTRIES: PackedStringArray = [
 ## In the launcher's folder: one line per folder outside it that players chose, so the launcher's
 ## "clear downloads" reaches them too.
 const ELSEWHERE := "elsewhere.txt"
+## In every folder used: one line per game (its user:// on disk) with downloads there. Two games may
+## pick one folder, so a move deletes the originals only when the mover is the only one listed.
+const USERS := ".gs_users"
 ## The lists two stores are merged by, instead of one overwriting the other.
 const MERGED: PackedStringArray = ["index.json", "inventory.json", "inventory_deferred.json"]
 const DEFAULT_CACHE_BYTES := 4 * 1024 * 1024 * 1024
@@ -57,6 +60,18 @@ static func current() -> String:
 	return dir if dir != "" and DirAccess.dir_exists_absolute(dir) else default_dir()
 
 
+## Player folders left while out of reach (an unplugged drive) and not there now. Their downloads are
+## brought over at the first start that finds them again.
+static func away() -> PackedStringArray:
+	var out := PackedStringArray()
+	var cfg := ConfigFile.new()
+	if cfg.load(prefs_path) == OK:
+		for dir: String in cfg.get_value("storage", "behind", PackedStringArray()):
+			if not DirAccess.dir_exists_absolute(dir):
+				out.append(dir)
+	return out
+
+
 static func writable(dir: String) -> bool:
 	if DirAccess.make_dir_recursive_absolute(dir) != OK and not DirAccess.dir_exists_absolute(dir):
 		return false
@@ -88,6 +103,15 @@ static func set_chosen(dir: String) -> GSResult:
 	var same := _same_folder(from, to)
 	if not same and (_under(to, from) or _under(from, to)):
 		return GSResult.fail(GSError.CODE_INVALID, "Pick a folder outside the current one.", to)
+	var behind: PackedStringArray = cfg.get_value("storage", "behind", PackedStringArray())
+	# Leaving a folder that is out of reach: remember it, or its downloads are never seen again.
+	var was := str(cfg.get_value("storage", "dir", ""))
+	if was != "" and was != target and not DirAccess.dir_exists_absolute(was) and not behind.has(was):
+		behind.append(was)
+	var at := behind.find(target)
+	if at >= 0:
+		behind.remove_at(at)
+	cfg.set_value("storage", "behind", behind)
 	cfg.set_value("storage", "dir", target)
 	cfg.set_value("storage", "move_from", "" if same else from)
 	var err := cfg.save(prefs_path)
@@ -134,21 +158,92 @@ static func resolve() -> String:
 		notice = "Cannot use the download folder %s. Using %s for now." % [_shown(target), _shown(fallback)]
 		GSLog.warn("cloud", notice)
 		_active = fallback
+		_join(_active)
 		return _active
+	var behind: PackedStringArray = cfg.get_value("storage", "behind", PackedStringArray())
+	# The source of a pending move is out of reach: moving nothing must not count as moved.
+	if from != "" and not DirAccess.dir_exists_absolute(from) and not _same(from, default_dir()) and not _same(from, default_path):
+		if not behind.has(from):
+			behind.append(from)
+		from = ""
+		cfg.set_value("storage", "move_from", "")
+		cfg.set_value("storage", "behind", behind)
+		cfg.save(prefs_path)
 	if from != "" and not _same_folder(from, target):
-		# The launcher's folder holds every game's downloads: one game takes a copy, the rest keep theirs.
-		var shared := _launcher != "" and _same_folder(from, _launcher)
-		if not await _move(from, target, shared):
+		if not await _take(from, target):
 			notice = "Downloads could not be moved to %s. Still using %s." % [_shown(target), _shown(from)]
 			GSLog.warn("cloud", notice)
 			_active = from
+			_join(_active)
 			return _active
 	if from != "":
 		cfg.set_value("storage", "move_from", "")
 		cfg.save(prefs_path)
 	_active = target
+	_join(_active)
 	_tell_launcher()
+	if not behind.is_empty():
+		cfg.set_value("storage", "behind", await _collect(behind))
+		cfg.save(prefs_path)
 	return _active
+
+
+## Brings over the folders left behind that are reachable again; returns those still to come, and says so.
+static func _collect(behind: PackedStringArray) -> PackedStringArray:
+	var left := PackedStringArray()
+	for dir in behind:
+		if _same_folder(dir, _active):
+			continue
+		var there := DirAccess.dir_exists_absolute(dir)
+		if there and not _under(dir, _active) and not _under(_active, dir) and await _take(dir, _active):
+			continue
+		left.append(dir)
+		notice = "Downloads in %s %s. They are tried again at the next start." % [_shown(dir), "could not be moved" if there else "cannot be reached"]
+		GSLog.warn("cloud", notice)
+	return left
+
+
+## [method _move], keeping the originals unless this game is the folder's only user.
+static func _take(from: String, to: String) -> bool:
+	var users := _users(from)
+	var me := _me()
+	# The launcher's folder holds every game's downloads. App data that no run has listed yet is this game's.
+	var mine := (users.size() == 1 and users[0] == me) or (users.is_empty() and _same(from, default_path))
+	if _launcher != "" and _same_folder(from, _launcher):
+		mine = false
+	if not await _move(from, to, not mine):
+		return false
+	var at := users.find(me)
+	if at >= 0:
+		users.remove_at(at)
+		_write_users(from, users)
+	return true
+
+
+static func _me() -> String:
+	return ProjectSettings.globalize_path("user://").simplify_path()
+
+
+static func _users(dir: String) -> PackedStringArray:
+	var path := dir.path_join(USERS)
+	return FileAccess.get_file_as_string(path).split("\n", false) if FileAccess.file_exists(path) else PackedStringArray()
+
+
+static func _write_users(dir: String, users: PackedStringArray) -> void:
+	var file := FileAccess.open(dir.path_join(USERS), FileAccess.WRITE)
+	if file == null:
+		GSLog.warn("cloud", "cannot record who keeps downloads in %s" % _shown(dir))
+		return
+	file.store_string("\n".join(users) + "\n")
+
+
+static func _join(dir: String) -> void:
+	var users := _users(dir)
+	if users.has(_me()):
+		return
+	DirAccess.make_dir_recursive_absolute(dir)
+	users.append(_me())
+	_write_users(dir, users)
 
 
 static func _tell_launcher() -> void:
@@ -223,11 +318,14 @@ static func _own_folder(dir: String) -> String:
 	names.append_array(access.get_directories())
 	if names.is_empty():
 		return dir
+	# A store that was cleared leaves only its list of users behind.
+	if names == PackedStringArray([USERS]):
+		return dir
 	var index: Dictionary = _json(dir.path_join("index.json"))
 	if not (index.has("version") and index.get("objects") is Dictionary):
 		return dir.path_join(SUBDIR)
 	for name in names:
-		if name != ELSEWHERE and not ENTRIES.has(name):
+		if name != ELSEWHERE and name != USERS and not ENTRIES.has(name):
 			return dir.path_join(SUBDIR)
 	return dir
 
