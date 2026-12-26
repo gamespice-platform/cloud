@@ -18,7 +18,9 @@ static func build(kit: Object = null) -> Control:
 
 
 func _assemble(kit: Object) -> void:
-	custom_minimum_size.x = 320.0
+	# Narrow enough for a settings screen 480 px wide; the menu gives it more where there is room.
+	custom_minimum_size.x = 160.0
+	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_path.clip_text = true
 	_path.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_path.mouse_filter = Control.MOUSE_FILTER_STOP
