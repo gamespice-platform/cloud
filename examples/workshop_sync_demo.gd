@@ -211,8 +211,9 @@ func _list_requests() -> int:
 	return n
 
 
-func _last_request() -> Dictionary:
-	return _bb.requests[_bb.requests.size() - 1] if not _bb.requests.is_empty() else {}
+func _last_request(path: String = "") -> Dictionary:
+	var hits: Array = _bb.requests.filter(func(r: Dictionary) -> bool: return path == "" or r["path"] == path)
+	return hits.back() if not hits.is_empty() else {}
 
 
 func _ids(entries: Array) -> PackedStringArray:
@@ -245,7 +246,7 @@ func _check_first_sync_and_cache() -> void:
 	var s: Dictionary = res.value
 	_check(_ids(s["mounted"]) == PackedStringArray(["ws_a", "ws_b"]), "both packs mount", str(s["mounted"]))
 	_check(not s["guest"] and not s["offline"] and not s["from_cache"] and s["revision"] == "w1:one", "a fresh answer from the site, revision recorded")
-	var req := _last_request()
+	var req := _last_request("/api/app/v1/workshop")
 	_check(req.get("headers", {}).get("authorization") == "Bearer tok-alice", "the bearer came from token_fn")
 	_check(req.get("query", {}).get("game") == GAME and not req.get("query", {}).has("since"), "the request names the game and, with no cache, no since")
 	_check(req.get("query", {}).get("platform") == GSCloudWorkshop.client_platform() and GSCloudWorkshop.client_platform() in ["web", "desktop", "mobile"], "the request names the platform, from GSPlatform", str(req.get("query", {}).get("platform")))
@@ -278,7 +279,7 @@ func _check_unchanged() -> void:
 	GSLog.signals().record.disconnect(on_log)
 	GSLog.set_channel_level(GSCloudWorkshop.CHANNEL, GSLog.Level.ERROR)
 	var s: Dictionary = res.value
-	var req := _last_request()
+	var req := _last_request("/api/app/v1/workshop")
 	_check(req.get("query", {}).get("since") == "w1:one", "the request carries the cached revision as since")
 	var own := GSCloudWorkshop.client_platform()
 	if own == "web":
@@ -744,7 +745,7 @@ func _check_scope_write() -> void:
 	_line("[b]the panel's scope write[/b]")
 	var before := _list_requests()
 	var res := await _ws.set_scope("sub-ws_a", false)
-	var req := _last_request()
+	var req := _last_request("/api/app/v1/workshop")
 	var body: Variant = JSON.parse_string(str(req.get("body", "")))
 	_check(res.ok and req.get("path") == "/api/app/v1/workshop/scope" and req.get("method") == "POST", "set_scope POSTs to the scope route")
 	_check(body is Dictionary and body.get("subscriptionId") == "sub-ws_a" and body.get("game") == GAME and body.get("on") == false, "with the subscription, this game and the switch", str(body))
@@ -756,7 +757,7 @@ func _check_scope_write() -> void:
 	_check(not forbidden.ok and forbidden.error.code == GSError.CODE_FORBIDDEN, "a game-bound token is refused as forbidden")
 	_token = "tok-alice"
 	await _ws.sync(GAME)
-	_check(not _last_request().get("query", {}).has("since"), "after a write the next sync fetches the whole list (the cached revision is not trusted)")
+	_check(not _last_request("/api/app/v1/workshop").get("query", {}).has("since"), "after a write the next sync fetches the whole list (the cached revision is not trusted)")
 	_ws.config.workshop_backbone_url = ""
 	var nowhere := await _ws.set_scope("sub-ws_a", true)
 	_check(not nowhere.ok and nowhere.error.code == GSError.CODE_STATE, "no backbone configured is a state error")
