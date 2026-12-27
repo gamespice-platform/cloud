@@ -745,7 +745,7 @@ func _check_scope_write() -> void:
 	_line("[b]the panel's scope write[/b]")
 	var before := _list_requests()
 	var res := await _ws.set_scope("sub-ws_a", false)
-	var req := _last_request("/api/app/v1/workshop")
+	var req := _last_request()
 	var body: Variant = JSON.parse_string(str(req.get("body", "")))
 	_check(res.ok and req.get("path") == "/api/app/v1/workshop/scope" and req.get("method") == "POST", "set_scope POSTs to the scope route")
 	_check(body is Dictionary and body.get("subscriptionId") == "sub-ws_a" and body.get("game") == GAME and body.get("on") == false, "with the subscription, this game and the switch", str(body))
