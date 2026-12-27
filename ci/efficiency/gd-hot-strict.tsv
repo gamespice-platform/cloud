@@ -1,0 +1,27 @@
+# gd-native-strict
+# Baselines only shrink: scripts/<gate> --update lowers or drops entries and refuses to add.
+addons/gs_cloud/gs_cloud_location.gd::chosen::unported_gdscript	4
+addons/gs_cloud/manifest/gs_cloud_manifest_owners.gd::of::unported_gdscript	20
+addons/gs_cloud/store/gs_cloud_store_deferred.gd::_path::unported_gdscript	1
+addons/gs_cloud/store/gs_cloud_store_deferred.gd::_read::unported_gdscript	11
+addons/gs_cloud/store/gs_cloud_store_deferred.gd::_write::unported_gdscript	7
+addons/gs_cloud/store/gs_cloud_store_deferred.gd::take_acks::unported_gdscript	4
+addons/gs_cloud/warm/gs_cloud_warm_record.gd::header::unported_gdscript	3
+addons/gs_cloud/warm/gs_cloud_warm_record.gd::listed::unported_gdscript	7
+addons/gs_cloud/workshop/gs_cloud_item_settings.gd::_server_version::unported_gdscript	9
+addons/gs_cloud/workshop/gs_cloud_item_settings.gd::fields::unported_gdscript	12
+addons/gs_cloud/workshop/gs_cloud_item_settings.gd::game_key::unported_gdscript	2
+addons/gs_cloud/workshop/gs_cloud_item_settings.gd::push::unported_gdscript	38
+addons/gs_cloud/workshop/gs_cloud_item_settings.gd::push_queued::unported_gdscript	3
+addons/gs_cloud/workshop/gs_cloud_item_settings.gd::sender::unported_gdscript	16
+addons/gs_cloud/workshop/gs_cloud_item_settings.gd::sync::unported_gdscript	17
+addons/gs_cloud/workshop/gs_cloud_item_settings.gd::sync_queued::unported_gdscript	3
+addons/gs_cloud/workshop/gs_cloud_server_items.gd::candidate::unported_gdscript	4
+addons/gs_cloud/workshop/gs_cloud_server_items.gd::held_back::unported_gdscript	6
+addons/gs_cloud/workshop/gs_cloud_server_items.gd::knows_list::unported_gdscript	1
+addons/gs_cloud/workshop/gs_cloud_server_items.gd::mounted_is_data::unported_gdscript	5
+addons/gs_cloud/workshop/gs_cloud_server_items.gd::required_ids::unported_gdscript	4
+addons/gs_cloud/workshop/gs_cloud_server_items.gd::servers_of::unported_gdscript	4
+addons/gs_cloud/workshop/gs_cloud_server_items.gd::unsubscribed::unported_gdscript	13
+addons/gs_cloud/workshop/gs_cloud_server_items.gd::wanted::unported_gdscript	9
+addons/gs_cloud/workshop/gs_cloud_server_items.gd::widen_subscribed::unported_gdscript	11
