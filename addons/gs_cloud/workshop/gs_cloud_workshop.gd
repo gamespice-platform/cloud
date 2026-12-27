@@ -78,6 +78,8 @@ var _game_id: String = ""
 var _list: GSCloudWorkshopList = null
 var _summary: Dictionary = {}
 var _ran_code: bool = false
+## The server a [method sync_server] is mounting for: `{key, required: {content_id: true}}`, else empty.
+var _server: Dictionary = {}
 
 
 func _ready() -> void:
@@ -126,7 +128,7 @@ func sync(game_content_id: String) -> GSResult:
 		return GSResult.fail(GSError.CODE_INVALID, "No game content id to sync the Workshop for.")
 	if _syncing:
 		return GSResult.fail(GSError.CODE_STATE, "A Workshop sync is already running.")
-	if _is_online_session():
+	if _is_online_session() and _server.is_empty():
 		GSLog.warn(CHANNEL, "refused: an online session never mounts subscriptions", {"game": game_content_id})
 		return GSResult.fail(
 			GSError.CODE_FORBIDDEN, "The Workshop is not available in an online session.", game_content_id
@@ -158,6 +160,31 @@ func sync(game_content_id: String) -> GSResult:
 	})
 	synced.emit(summary)
 	return GSResult.success(summary)
+
+
+## The sync a join runs before it reports its content ready. Mounts, for the online session, the
+## subscribed or turned-on items that are on for this server and not in its own set, and only those
+## that run no code and add no addon: the server does not know them. Then records what the server
+## required. [param required] is `<id>@<version>` each, the game's own pack left out.
+func sync_server(game_content_id: String, key: String, server_name: String,
+		required: PackedStringArray) -> GSResult:
+	if _syncing:
+		return GSResult.fail(GSError.CODE_STATE, "A Workshop sync is already running.")
+	var ids := {}
+	for pack in required:
+		ids[pack.get_slice("@", 0)] = true
+	_server = {"key": key, "required": ids}
+	var deferred := defer_mount
+	defer_mount = false
+	_list = null
+	var res := await sync(game_content_id)
+	defer_mount = deferred
+	_server = {}
+	# Signed in with no list at all: who is subscribed is unknown, so nothing is narrowed.
+	if res.ok and str((res.value as Dictionary).get("reason", "")) != "offline_no_cache":
+		GSCloudServerItems.record(game_content_id, key, server_name, required, _list)
+		await push_item_settings(game_content_id)
+	return res
 
 
 ## Turns a subscription on or off for [b]this game[/b] on the site. Applies at the next launch,
@@ -373,7 +400,7 @@ func _mount_all(list: GSCloudWorkshopList, cloud_client: GSCloudClient, summary:
 				_fail_pack(failed, id, version, resolved.error)
 				continue
 			var manifest: GSCloudManifest = resolved.value
-			var signer := GSResult.success(null) if bool(c.get("suggested", false)) else subscription_signer(manifest, trusted, cloud_client.config.trusted_keys)
+			var signer := GSResult.success(null) if bool(c.get("suggested", false)) or bool(c.get("wanted", false)) else subscription_signer(manifest, trusted, cloud_client.config.trusted_keys)
 			if not signer.ok:
 				_fail_pack(failed, id, version, signer.error)
 				continue
@@ -383,6 +410,9 @@ func _mount_all(list: GSCloudWorkshopList, cloud_client: GSCloudClient, summary:
 			if GSCloudProvides.is_root_overlay(manifest.provides, _paths_of(manifest)):
 				# The list said it was not an addon; the signed manifest says it is.
 				_fail_pack(failed, id, version, _not_accepted_addon())
+				continue
+			if not _server.is_empty() and bool(manifest.provides.get("runs_code", false)):
+				skipped.append(_skip(id, version, REASON_ONLINE_CODE))
 				continue
 			# The signed manifest is the truth about code; the list is the site's summary of it.
 			if (
@@ -459,9 +489,11 @@ func _mount_planned(cloud_client: GSCloudClient, to_mount: Array[Dictionary], su
 		var version: String = c["version"]
 		progress.emit(done, total, bytes_done, bytes_total, str(c["title"]))
 		var mounted := await cloud_client.ensure_for_session(
-			StringName(id), version, GSContentIndex.SESSION_SOLO, &"subscription",
+			StringName(id), version,
+			GSContentIndex.SESSION_SOLO if _server.is_empty() else GSContentIndex.SESSION_ONLINE,
+			&"subscription",
 			{
-				"uid_policy": "add_only", "allow_root": false,
+				"uid_policy": "add_only", "allow_root": false, "data_only": not _server.is_empty(),
 				"manifest_url": str((c["pack"] as Dictionary).get("manifestUrl", "")),
 			}
 		)
@@ -494,6 +526,13 @@ func _candidates(list: GSCloudWorkshopList, skipped: Array, failed: Array, trust
 			continue
 		var kinds: Array = pack.get("kinds", []) if pack.get("kinds", []) is Array else []
 		var is_addon := kinds.has("addon")
+		if not _server.is_empty():
+			# The server's own version of a pack it requires is already mounted.
+			if (_server["required"] as Dictionary).has(id):
+				continue
+			if is_addon or bool(pack.get("runsCode", false)):
+				skipped.append(_skip(id, version, REASON_ONLINE_CODE))
+				continue
 		if is_addon and not accepted_kinds.has("addon"):
 			# The explicit opt-in: a game that does not name the kind keeps the refusal it always had.
 			_fail_pack(failed, id, version, _not_accepted_addon())
@@ -506,6 +545,10 @@ func _candidates(list: GSCloudWorkshopList, skipped: Array, failed: Array, trust
 			continue
 		if GSCloudItemSettings.is_off(_game_id, id, item.get("settings")):
 			skipped.append(_skip(id, version, REASON_TURNED_OFF))
+			continue
+		if not GSItemSettingsStore.on_for_server(
+				GSCloudServerItems.servers_of(_game_id, id, item.get("settings")), _server.get("key", "")):
+			skipped.append(_skip(id, version, REASON_OTHER_SERVER))
 			continue
 		var key_id: String = str(pack.get("keyId", ""))
 		if not trusted.has(key_id):
@@ -611,6 +654,10 @@ func _ask_suggested(planned: Array[Dictionary], skipped: Array, cum: int) -> int
 ## Appends the game's suggested packs the mode keeps. They are the game's own choice, so the
 ## client's trusted keys (checked in resolve_manifest) decide, not the subscription key list.
 func _add_suggested(candidates: Array[Dictionary], skipped: Array) -> void:
+	await _add_wanted(candidates, skipped)
+	# A join never runs the game's suggested packs.
+	if not _server.is_empty():
+		return
 	var groups := GSCloudSuggested.groups_of(suggested)
 	var mode := effective_suggested_mode(groups)
 	var chosen := GSCloudSuggested.select(suggested, mode)
@@ -645,6 +692,36 @@ func _add_suggested(candidates: Array[Dictionary], skipped: Array) -> void:
 				"id": id, "version": version, "item": e, "pack": {"manifestUrl": ""},
 				"title": id.get_slice("/", 1), "suggested": true,
 			})
+
+
+## Appends what the player turned on or chose a server for without subscribing: a built-in that is
+## off by default, or an item a server added. An addon of the build's own is already there.
+func _add_wanted(candidates: Array[Dictionary], skipped: Array) -> void:
+	var have := {}
+	for c in candidates:
+		have[c["id"]] = true
+	# A listed subscription was already judged above, whatever the verdict.
+	for item: Variant in (_list.items() if _list != null else []):
+		have[str(GSCloudWorkshopList.pack_of(item).get("contentId", ""))] = true
+	var built: Dictionary = GSCloudAddonSet.built_versions()
+	var mine: Dictionary = _server.get("required", {})
+	for id in GSCloudServerItems.wanted(_game_id, _server.get("key", "")):
+		if have.has(id) or mine.has(id) or built.has(id.get_file()) or device.is_off(id) \
+				or GSCloudItemSettings.is_off(_game_id, id):
+			continue
+		if _over(candidates.size(), config.workshop_max_packs):
+			skipped.append(_skip(id, "", REASON_TOO_MANY))
+			continue
+		var version := await _latest_version(id)
+		if version == "":
+			_fail_pack(_summary["failed"], id, "", GSError.make(
+				GSError.CODE_HTTP, "No published version of the pack.", id
+			))
+			continue
+		candidates.append({
+			"id": id, "version": version, "item": {}, "pack": {"manifestUrl": ""},
+			"title": id.get_slice("/", 1), "wanted": true,
+		})
 
 
 ## The mode in force: command line, then this device's override, then the config.

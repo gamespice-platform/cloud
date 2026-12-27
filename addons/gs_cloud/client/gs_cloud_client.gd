@@ -856,7 +856,7 @@ func ensure_locked(lock_path: String, opts: Dictionary = {}) -> GSResult:
 
 ## [method ensure] for a mount that knows its session and source; the one call the Workshop mounts through.
 ##
-## [param session] is a [constant GSContentIndex] session tag, [param source] `&"subscription"`, `&"server"` or `&"game"`. [param options]: `uid_policy: "add_only"` leaves UIDs the process knows alone, `allow_root: false` refuses an addon overlay at the root, `manifest_url` as for [method ensure]. A subscription is never mounted for an online session.
+## [param session] is a [constant GSContentIndex] session tag, [param source] `&"subscription"`, `&"server"` or `&"game"`. [param options]: `uid_policy: "add_only"` leaves UIDs the process knows alone, `allow_root: false` refuses an addon overlay at the root, `manifest_url` as for [method ensure]. A subscription is mounted for an online session only with `data_only`, which the caller sets after checking the signed manifest runs no code and adds no addon.
 func ensure_for_session(
 	content_id: StringName,
 	version: String,
@@ -866,9 +866,10 @@ func ensure_for_session(
 ) -> GSResult:
 	if session != GSContentIndex.SESSION_SOLO and session != GSContentIndex.SESSION_ONLINE:
 		return GSResult.fail(GSError.CODE_INVALID, "Unknown session '%s'." % session)
-	if source == &"subscription" and session != GSContentIndex.SESSION_SOLO:
+	if source == &"subscription" and session != GSContentIndex.SESSION_SOLO \
+			and not bool(options.get("data_only", false)):
 		return GSResult.fail(
-			GSError.CODE_FORBIDDEN, "A subscription is only mounted for a solo session.",
+			GSError.CODE_FORBIDDEN, "Only a data-only subscription is mounted for an online session.",
 			"%s@%s" % [content_id, version]
 		)
 	var effective := version if version != "" else "0.0.0"

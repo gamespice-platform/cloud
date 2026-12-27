@@ -115,6 +115,7 @@ extends RefCounted
 #     the browser (`client`, GSCloudInventoryReport.client_id). Additive.
 # 54: item settings (needs GameSpice Core API 73): publishing merges item_settings.json into provides.settings, `provides` keeps
 #     `settings` and `items`, GSCloudItemSettings (effective values with operator overrides, account sync), and GSCloudWorkshop
-#     leaves out items the player turned off; GSCloudWorkshop.push_item_settings() sends unsent changes at once. Additive.
+#     leaves out items the player turned off; GSCloudWorkshop.push_item_settings() sends unsent changes at once.
+#     Per-server items: GSCloudServerItems, GSCloudWorkshop.sync_server() (a join mounts data-only items online). Additive.
 const LEVEL := 54
 const OLDEST := 1

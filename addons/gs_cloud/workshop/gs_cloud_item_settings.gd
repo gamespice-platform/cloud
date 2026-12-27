@@ -119,7 +119,8 @@ static func sync(game: String, send: Callable, path: String = GSItemSettingsStor
 			var row: Dictionary = r
 			var values: Dictionary = row.get("values") if row.get("values") is Dictionary else {}
 			GSItemSettingsStore.apply_account(
-				key, str(row["content_id"]), values, row.get("enabled"), int(row.get("version", 0)), path
+				key, str(row["content_id"]), values, row.get("enabled"), int(row.get("version", 0)), path,
+				row.get("servers", false)
 			)
 	return await push(key, send, path)
 
@@ -135,10 +136,14 @@ static func push(game: String, send: Callable, path: String = GSItemSettingsStor
 		var sent := false
 		for attempt in CONFLICT_TRIES:
 			var mine := GSItemSettingsStore.entry(key, content_id, path)
-			var res: GSResult = await send.call(HTTPClient.METHOD_POST, API_PATH, {
+			var body := {
 				"game": key, "content_id": content_id, "values": mine["values"],
 				"enabled": mine["enabled"], "version": mine["version"],
-			})
+			}
+			# Absent is "unchanged": a device that never had a server list does not reset it.
+			if mine["has_servers"]:
+				body["servers"] = mine["servers"]
+			var res: GSResult = await send.call(HTTPClient.METHOD_POST, API_PATH, body)
 			if res.ok:
 				var saved: Dictionary = res.value if res.value is Dictionary else {}
 				GSItemSettingsStore.mark_synced(
@@ -155,6 +160,12 @@ static func push(game: String, send: Callable, path: String = GSItemSettingsStor
 				continue
 			if status == 401 or status == 429 or status == 0 or status >= 500:
 				return GSResult.fail(res.error.code, res.error.message, content_id)
+			if status == 404 and res.error.detail.contains("not_found"):
+				# Not a Workshop item the account can see (a server's own pack): it never will be
+				# taken, so the choice stays on this device and is not offered again.
+				GSItemSettingsStore.mark_synced(key, content_id, mine, mine["version"], path)
+				sent = true
+				break
 			# 404 and other refusals: the site does not take this item (yet); the choice stays here.
 			GSLog.debug(CHANNEL, "setting not taken", {"content": content_id, "status": status})
 			break

@@ -10,6 +10,10 @@ const SERVICE := &"gs_workshop"
 const REASON_DEVICE_OFF := "device_off"
 ## Off in the item's settings: by the player for this game, or by the server operator.
 const REASON_TURNED_OFF := "turned_off"
+## Limited to other servers than the one joined (or to servers at all, in solo).
+const REASON_OTHER_SERVER := "other_server"
+## Runs code or is an addon, so it is not taken into an online session.
+const REASON_ONLINE_CODE := "online_code"
 const REASON_METERED := "metered"
 const REASON_SCRIPT_POLICY := "script_policy"
 const REASON_QUOTA := "quota"
