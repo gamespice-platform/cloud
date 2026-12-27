@@ -56,7 +56,7 @@ func mount(
 	return result
 
 
-func _mount_locked(
+func _mount_locked(  # perf-lint: allow untyped_array mount()'s own options dictionary, passed straight through
 	manifest: GSCloudManifest,
 	store: GSCloudStore,
 	scheduler: GSScheduler,
@@ -156,7 +156,7 @@ func _mount_locked(
 			)
 			return escaped
 
-	var uid_skips := [0]
+	var uid_skips: Array[int] = [0]
 	var t_uids := Time.get_ticks_msec()
 	var uids := _Uids.register(
 		wanted, prefix, manifest.mount_root,
@@ -237,10 +237,10 @@ func _load_pack(pack_path: String) -> bool:
 func _off_main(work: Callable) -> Variant:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null or OS.has_feature("web"):
-		return work.call()
+		return work.call()  # perf-lint: allow dynamic_call once per mount, not per frame
 	var thread := Thread.new()
 	if thread.start(work) != OK:
-		return work.call()
+		return work.call()  # perf-lint: allow dynamic_call once per mount, not per frame
 	while thread.is_alive():
 		await tree.process_frame
 	return thread.wait_to_finish()
@@ -248,16 +248,16 @@ func _off_main(work: Callable) -> Variant:
 
 ## The copy and hashing of a pack's files (up to 600 ms in a player's log): [param entries] are [target, source]
 ## pairs. Touches nothing but its own packer, so it is safe off the main thread.
-static func _write_pack(part_path: String, entries: Array[PackedStringArray]) -> Array:
+static func _write_pack(part_path: String, entries: Array[PackedStringArray]) -> Array[Variant]:
 	var packer := PCKPacker.new()
 	var err := packer.pck_start(part_path)
 	if err != OK:
-		return [err, "creating"]
+		return [err, "creating", ""]  # perf-lint: allow alloc once per pack build, off the main thread
 	for entry: PackedStringArray in entries:
 		err = packer.add_file(entry[0], entry[1])
 		if err != OK:
-			return [err, "adding '%s' to" % entry[0]]
-	return [packer.flush(), "writing"]
+			return [err, "adding to", entry[0]]  # perf-lint: allow alloc once per pack build, off the main thread
+	return [packer.flush(), "writing", ""]  # perf-lint: allow alloc once per pack build, off the main thread
 
 
 func _mount_more(
@@ -309,7 +309,7 @@ func _mount_more(
 			)
 			return escaped
 
-	var uid_skips := [0]
+	var uid_skips: Array[int] = [0]
 	var uids := _Uids.register(
 		extra, str(held["prefix"]), manifest.mount_root,
 		str(options.get("uid_policy", "")) == UID_ADD_ONLY, manifest.content_id, uid_skips
@@ -363,11 +363,11 @@ func _build_pack(
 		if store.has(f.sha256):
 			entries.append(PackedStringArray([prefix.path_join(f.path), store.path_for(f.sha256)]))
 
-	var written: Array = await _off_main(_write_pack.bind(part_path, entries))
+	var written: Array[Variant] = await _off_main(_write_pack.bind(part_path, entries))
 	var err: int = written[0]
 	if err != OK:
 		return GSResult.failure(
-			GSError.from_engine(err, "%s pack '%s'" % [written[1], pack_path])
+			GSError.from_engine(err, "%s pack '%s' %s" % [written[1], pack_path, written[2]])
 		)
 	err = DirAccess.rename_absolute(part_path, pack_path)
 	if err != OK:
