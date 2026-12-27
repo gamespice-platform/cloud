@@ -812,7 +812,7 @@ addons/gs_cloud/workshop/gs_cloud_workshop.gd::_ask_suggested::alloc	4
 addons/gs_cloud/workshop/gs_cloud_workshop.gd::_ask_suggested::dynamic_call	1
 addons/gs_cloud/workshop/gs_cloud_workshop.gd::_ask_suggested::untyped_array	2
 addons/gs_cloud/workshop/gs_cloud_workshop.gd::_candidates::alloc	4
-addons/gs_cloud/workshop/gs_cloud_workshop.gd::_candidates::dynamic_call	8
+addons/gs_cloud/workshop/gs_cloud_workshop.gd::_candidates::dynamic_call	2
 addons/gs_cloud/workshop/gs_cloud_workshop.gd::_candidates::string_build	4
 addons/gs_cloud/workshop/gs_cloud_workshop.gd::_candidates::untyped_array	3
 addons/gs_cloud/workshop/gs_cloud_workshop.gd::_fetch::alloc	2
@@ -846,7 +846,6 @@ addons/gs_cloud/workshop/gs_cloud_workshop.gd::_token::string_build	1
 addons/gs_cloud/workshop/gs_cloud_workshop.gd::describe::untyped_array	1
 addons/gs_cloud/workshop/gs_cloud_workshop.gd::describe_lines::untyped_array	1
 addons/gs_cloud/workshop/gs_cloud_workshop.gd::mount_pending::alloc	2
-addons/gs_cloud/workshop/gs_cloud_workshop.gd::request_platform::alloc	1
 addons/gs_cloud/workshop/gs_cloud_workshop.gd::set_all_games::alloc	1
 addons/gs_cloud/workshop/gs_cloud_workshop.gd::set_scope::alloc	1
 addons/gs_cloud/workshop/gs_cloud_workshop.gd::sync::alloc	2

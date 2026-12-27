@@ -43,6 +43,33 @@ static func record(game: String, key: Variant, server_name: String, required: Pa
 		GSItemSettingsStore.record_server(of_game, id, key, server_name, subscribed.has(id), path)
 
 
+## A join as a guest cannot know what is subscribed, so it narrows a required pack to its server. Once
+## the account's list shows it subscribed, that is undone: a subscription is on everywhere until the
+## player says otherwise. Only what joins alone wrote and no account has taken is dropped.
+static func widen_subscribed(game: String, listed: GSCloudWorkshopList,
+		path: String = GSItemSettingsStore.PATH) -> void:
+	var of_game := GSCloudItemSettings.game_key(game)
+	var all := GSItemSettingsStore.entries(of_game, path)
+	for item: Variant in listed.items():
+		var id := str(GSCloudWorkshopList.pack_of(item).get("contentId", ""))
+		var e: Dictionary = all.get(id, {})
+		if e.is_empty() or e["version"] != 0 or "servers" not in e["touched"] or e["servers"] == null:
+			continue
+		var list: Array = e["servers"]["list"]
+		if e["servers"]["mode"] == GSItemSettingsStore.MODE_ONLY and not list.is_empty() \
+				and list.all(func(s: Dictionary) -> bool: return s["from_server"]):
+			GSItemSettingsStore.forget_servers(of_game, id, path)
+
+
+## A pack mounted for solo earlier in this process may come along to a server only when it is data.
+static func mounted_is_data(cloud: GSCloudClient, id: String, version: String) -> bool:
+	var have := cloud.manifest_for(GSCloudClient.content_key_for(StringName(id), version))
+	if have == null or bool(have.provides.get("runs_code", false)):
+		return false
+	var paths := PackedStringArray(have.files.map(func(f: GSCloudFile) -> String: return f.path))
+	return not GSCloudProvides.is_root_overlay(have.provides, paths)
+
+
 ## Content ids the player wants on server [param key] ("" is solo) whether subscribed or not:
 ## turned on by hand, or given a server choice that covers it.
 static func wanted(game: String, key: Variant, path: String = GSItemSettingsStore.PATH) -> PackedStringArray:

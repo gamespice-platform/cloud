@@ -15,7 +15,8 @@ extends Node
 ## Per process: two runs at once (the heavy queue allows two) would otherwise delete each other's files.
 var WORK := "user://gs_cloud_workshop_sync_demo_%d" % OS.get_process_id()
 const GAME := "gamemann/game-playlot"
-const CHECKS := 153
+const CHECKS := 159
+const MORE := preload("res://examples/workshop_sync_more.gd")
 const ACCEPTS := {"kinds": ["map", "prop", "script"], "map_kinds": ["sandbox"]}
 
 var _failures := 0
@@ -100,13 +101,14 @@ func _ready() -> void:
 	await _check_broken_pack()
 	await _check_environment_keyring()
 	await _check_device_and_policy()
+	await MORE.join_and_accounts(self)
 	await _check_addons()
 	await _check_metered_and_quota()
 	await _check_guest_and_disabled()
 	await _check_suggested()
 	await _check_online_refused()
 	await _check_scope_write()
-	_check_reporting()
+	MORE.reporting(self)
 
 	_done()
 
@@ -338,6 +340,9 @@ func _check_offline() -> void:
 	_ws.account_id = "acct-alice"
 	var mine := await _ws.sync(GAME)
 	_check(mine.value["from_cache"] and mine.value["mounted"].size() == 1, "armed: the same cache is used for its own account")
+	_ws.account_id = "backbone:acct-alice"
+	var signed := await _ws.sync(GAME)
+	_check(signed.value["from_cache"] and signed.value["mounted"].size() == 1, "and under the sign-in's spelling of that account")
 	_ws.account_id = ""
 	_world["mode"] = "ok"
 	_world["revision"] = "w1:three"
@@ -429,13 +434,17 @@ func _check_device_and_policy() -> void:
 	_check(device_file.contains("ws_off"), "the override lives in device.json on this device")
 	_check(not JSON.stringify(_last_request()).contains("ws_off"), "and never reached the site")
 
-	_world["items"] = [_item("ws_code", true)]
+	# The site's row calls it data: the signed manifest is what decides.
+	var mislabelled := _item("ws_code", true)
+	mislabelled["pack"]["runsCode"] = false
+	_world["items"] = [mislabelled]
 	_world["revision"] = "w1:six"
 	var approved: Dictionary = (await _ws.sync(GAME)).value
 	_check(_ids(approved["mounted"]) == PackedStringArray(["ws_code"]), "an approved code pack mounts", str(approved["failed"]))
 	_check(_ws.requires_restart_before_online(), "and an online join must now restart the process")
 
 	_ws.config.workshop_script_packs = "never"
+	_world["items"] = [_item("ws_code", true)]
 	_world["revision"] = "w1:seven"
 	var never: Dictionary = (await _ws.sync(GAME)).value
 	_check(_reasons(never["skipped"]).contains("ws_code:script_policy") and never["mounted"].is_empty(), "'never' skips even an approved code pack")
@@ -763,20 +772,6 @@ func _check_scope_write() -> void:
 	_check(not nowhere.ok and nowhere.error.code == GSError.CODE_STATE, "no backbone configured is a state error")
 	_ws.config.workshop_backbone_url = _bb.base_url()
 	_check(_list_requests() > before, "armed: the list route was used in this section")
-
-
-func _check_reporting() -> void:
-	_line("")
-	_line("[b]reporting and layered config[/b]")
-	var lines := _ws.describe_lines()
-	_check(lines.size() >= 2 and "\n".join(lines).contains("workshop: on"), "describe_lines says what the Workshop holds", "\n".join(lines).substr(0, 200))
-	_check(_ws.describe().has("last"), "describe carries the last sync")
-	_check(GSRegistry.get_service(GSCloudWorkshop.SERVICE) == _ws, "registered as gs_workshop")
-	var cfg := GSCloudWorkshopConfig.new()
-	var applied := cfg.apply_dictionary({"workshop_metered": "never", "workshop_key_ids": ["tmc", "x"]})
-	_check(cfg.workshop_metered == "never" and cfg.workshop_key_ids.size() == 2 and cfg.validate().ok, "config layers read workshop_* keys")
-	cfg.workshop_script_packs = "bogus"
-	_check(not cfg.validate().ok, "armed: a bad script policy fails validation", str(applied))
 
 
 # harness

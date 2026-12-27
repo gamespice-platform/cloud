@@ -26,11 +26,16 @@ static func read(dir: String, game: String) -> Dictionary:
 	return d
 
 
-## True when [param cached] was fetched for [param account_id] (or no account is set).
+## True when [param cached] was fetched for [param account_id] (or no account is set), whichever of the
+## two spellings either has: the site's bare id or the sign-in's `provider:id`.
 static func is_this_account(cached: Dictionary, account_id: String) -> bool:
 	if account_id == "":
 		return true
-	return GSValue.same(str(cached.get("account", "")), account_id)
+	return _bare(str(cached.get("account", ""))) == _bare(account_id)
+
+
+static func _bare(account: String) -> String:
+	return account.substr(account.rfind(":") + 1)
 
 
 static func write(dir: String, game: String, list: GSCloudWorkshopList) -> void:

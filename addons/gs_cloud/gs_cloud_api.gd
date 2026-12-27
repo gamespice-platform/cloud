@@ -117,5 +117,7 @@ extends RefCounted
 #     `settings` and `items`, GSCloudItemSettings (effective values with operator overrides, account sync), and GSCloudWorkshop
 #     leaves out items the player turned off; GSCloudWorkshop.push_item_settings() sends unsent changes at once.
 #     Per-server items: GSCloudServerItems, GSCloudWorkshop.sync_server() (a join mounts data-only items online). Additive.
-const LEVEL := 54
+# 55: item settings are kept per account on a shared device, a join never brings along a mounted code pack, and a guest join's
+#     server list is undone for a pack the account subscribes to (GSCloudServerItems.widen_subscribed). Needs GameSpice Core API 74.
+const LEVEL := 55
 const OLDEST := 1

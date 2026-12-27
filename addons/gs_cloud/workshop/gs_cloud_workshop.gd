@@ -41,9 +41,9 @@ var ask_fn: Callable = Callable()
 ## The GameSpice Cloud client to mount through; found through [constant GSCloudClient.SERVICE] when null.
 var cloud: GSCloudClient = null
 
-## The signed-in account's id when the host knows it, so a cached list that belongs to another
-## account is not used offline. Empty trusts the cache (a list is only ever written for the
-## account whose token fetched it).
+## The signed-in account's id when the host knows it (the site's bare id or the sign-in's `provider:id`):
+## another account's cached list is not used offline, and item settings are kept per account. Empty trusts
+## the cache (a list is only ever written for the account whose token fetched it).
 var account_id: String = ""
 
 var device: GSCloudWorkshopDevice = null
@@ -254,6 +254,7 @@ func _run(game: String, cloud_client: GSCloudClient, summary: Dictionary) -> GSR
 		await _mount_all(null, cloud_client, summary)
 		return GSResult.success(null)
 
+	GSItemSettingsStore.claim(account_id)
 	var cached := GSCloudWorkshopCache.read(cache_dir, game)
 	var list: GSCloudWorkshopList = null
 	if not cached.is_empty() and GSCloudWorkshopCache.is_this_account(cached, account_id):
@@ -300,6 +301,8 @@ func _run(game: String, cloud_client: GSCloudClient, summary: Dictionary) -> GSR
 		summary["from_cache"] = true
 
 	if fetched.ok:
+		GSItemSettingsStore.claim(list.account())
+		GSCloudServerItems.widen_subscribed(game, list)
 		await GSCloudItemSettings.sync_queued(game, _item_send(token))
 	_list = list
 	summary["revision"] = list.revision()
@@ -355,7 +358,6 @@ func _mount_all(list: GSCloudWorkshopList, cloud_client: GSCloudClient, summary:
 	var failed: Array = summary["failed"]
 	var trusted := trusted_key_ids()
 	var candidates := _candidates(list, skipped, failed, trusted)
-
 	await _add_suggested(candidates, skipped)
 
 	# Plan: each manifest is fetched and verified before anything large is downloaded, so the
@@ -368,10 +370,12 @@ func _mount_all(list: GSCloudWorkshopList, cloud_client: GSCloudClient, summary:
 		var id: String = c["id"]
 		var version: String = c["version"]
 		var missing := 0
-		if not cloud_client.is_mounted(StringName(id), version):
-			var resolved := await cloud_client.resolve_manifest(
-				StringName(id), version, str((c["pack"] as Dictionary).get("manifestUrl", ""))
-			)
+		if cloud_client.is_mounted(StringName(id), version):
+			if _joining and not GSCloudServerItems.mounted_is_data(cloud_client, id, version):
+				skipped.append(_skip(id, version, REASON_ONLINE_CODE))
+				continue
+		else:
+			var resolved := await cloud_client.resolve_manifest(StringName(id), version, str((c["pack"] as Dictionary).get("manifestUrl", "")))
 			if not resolved.ok:
 				_fail_pack(failed, id, version, resolved.error)
 				continue
@@ -396,6 +400,7 @@ func _mount_all(list: GSCloudWorkshopList, cloud_client: GSCloudClient, summary:
 				skipped.append(_skip(id, version, REASON_SCRIPT_POLICY))
 				continue
 			c["manifest"] = manifest
+			c["runs_code"] = runs_code
 			missing = int(cloud_client.plan_for(manifest)["missing_bytes"])
 			store_limit = cloud_client.store.limit_bytes()
 			referenced = cloud_client.store.referenced_bytes()
@@ -411,9 +416,7 @@ func _mount_all(list: GSCloudWorkshopList, cloud_client: GSCloudClient, summary:
 	if GSCloudSuggested.asks(str((_summary.get("suggested", {}) as Dictionary).get("mode", ""))):
 		cum = await _ask_suggested(planned, skipped, cum)
 
-	var allow_downloads := true
-	if cum > 0:
-		allow_downloads = await _may_download(planned, cum)
+	var allow_downloads: bool = cum <= 0 or await _may_download(planned, cum)
 	var to_mount: Array[Dictionary] = []
 	for c in planned:
 		if int(c["missing"]) > 0 and not allow_downloads:
@@ -474,7 +477,7 @@ func _mount_planned(cloud_client: GSCloudClient, to_mount: Array[Dictionary], su
 		done += 1
 		if mounted.ok:
 			(summary["mounted"] as Array).append({"content_id": id, "version": version})
-			if bool((c["pack"] as Dictionary).get("runsCode", false)):
+			if bool(c.get("runs_code", false)) or bool((c["pack"] as Dictionary).get("runsCode", false)):
 				_ran_code = true
 			bytes_done += int(c["missing"])
 		else:
@@ -779,6 +782,7 @@ func _cloud() -> GSCloudClient:
 func push_item_settings(game: String) -> void:
 	var token := _token()
 	if token != "" and config != null:
+		GSItemSettingsStore.claim(account_id)
 		await GSCloudItemSettings.push_queued(game, _item_send(token))
 
 

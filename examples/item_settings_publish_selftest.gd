@@ -47,7 +47,27 @@ func _servers() -> void:
 		GSCloudServerItems.wanted("g", "h:2", STORE).is_empty() and GSCloudServerItems.wanted("g", "", STORE).is_empty())
 	GSCloudServerItems.record("g", "h:2", "Two", PackedStringArray(["o/s@1.0.0"]), null, STORE)
 	_check("a second server is added", GSCloudServerItems.wanted("g", "h:2", STORE).has("o/s"))
+	_widen(key)
 	_check("another game is untouched", GSCloudServerItems.wanted("other", key, STORE).is_empty())
+
+
+## A join as a guest narrowed a pack the account turns out to be subscribed to.
+func _widen(key: String) -> void:
+	var path := DIR + "/widen.json"
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	GSCloudServerItems.record("g", key, "One", PackedStringArray(["o/sub@1.0.0", "o/not@1.0.0", "o/mine@1.0.0"]), null, path)
+	GSItemSettingsStore.save("g", "o/sub", {"n": 1}, null, path)
+	GSItemSettingsStore.set_servers("g", "o/mine",
+		{"mode": "only", "list": [{"key": key, "name": "One", "from_server": false}]}, path)
+	var listed := GSCloudWorkshopList.from_response({"items": [
+		{"pack": {"contentId": "o/sub"}}, {"pack": {"contentId": "o/mine"}}]})
+	GSCloudServerItems.widen_subscribed("g", listed, path)
+	var sub := GSItemSettingsStore.entry("g", "o/sub", path)
+	_check("a subscribed pack is on everywhere again, its values kept",
+		sub["servers"] == null and "servers" not in sub["touched"] and int(sub["values"].get("n", 0)) == 1)
+	_check("an unsubscribed one stays with its server", GSItemSettingsStore.entry("g", "o/not", path)["servers"] != null)
+	_check("a list the player made is left alone", GSItemSettingsStore.entry("g", "o/mine", path)["servers"] != null)
 
 
 ## A device that joins before its first pull must not send empty settings over the account's.
