@@ -136,13 +136,10 @@ static func push(game: String, send: Callable, path: String = GSItemSettingsStor
 		var sent := false
 		for attempt in CONFLICT_TRIES:
 			var mine := GSItemSettingsStore.entry(key, content_id, path)
-			var body := {
-				"game": key, "content_id": content_id, "values": mine["values"],
-				"enabled": mine["enabled"], "version": mine["version"],
-			}
-			# Absent is "unchanged": a device that never had a server list does not reset it.
-			if mine["has_servers"]:
-				body["servers"] = mine["servers"]
+			# Absent is "unchanged": only what this device changed is sent.
+			var body := {"game": key, "content_id": content_id, "version": mine["version"]}
+			for k: String in mine["touched"]:
+				body[k] = mine[k]
 			var res: GSResult = await send.call(HTTPClient.METHOD_POST, API_PATH, body)
 			if res.ok:
 				var saved: Dictionary = res.value if res.value is Dictionary else {}

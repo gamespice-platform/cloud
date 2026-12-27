@@ -14,6 +14,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR + "/addons/b")
 	_merge()
 	_servers()
+	await _push_body()
 	print("item_settings_publish_selftest: %s" % ("FAIL" if _failed else "PASS"))
 	get_tree().quit(1 if _failed else 0)
 
@@ -47,6 +48,30 @@ func _servers() -> void:
 	GSCloudServerItems.record("g", "h:2", "Two", PackedStringArray(["o/s@1.0.0"]), null, STORE)
 	_check("a second server is added", GSCloudServerItems.wanted("g", "h:2", STORE).has("o/s"))
 	_check("another game is untouched", GSCloudServerItems.wanted("other", key, STORE).is_empty())
+
+
+## A device that joins before its first pull must not send empty settings over the account's.
+func _push_body() -> void:
+	var bodies: Array[Dictionary] = []
+	var send := func(method: int, _path: String, body: Variant) -> GSResult:
+		if method == HTTPClient.METHOD_GET:
+			return GSResult.success({"items": [{"content_id": "o/s", "version": 4}]})
+		bodies.append(body)
+		if bodies.size() == 1:
+			var refused := GSResult.fail("conflict", "conflict", "o/s")
+			refused.error.http_status = 409
+			return refused
+		return GSResult.success({"version": 5})
+	await GSCloudItemSettings.push("g", send, STORE)
+	_check("a join alone sends the server list and nothing else, also after a 409",
+		bodies.size() == 2 and bodies[1].has("servers") and bodies[1]["version"] == 4
+		and not bodies[1].has("values") and not bodies[1].has("enabled"))
+	bodies.clear()
+	GSItemSettingsStore.save("g", "o/s", {}, false, STORE)
+	await GSCloudItemSettings.push("g", send, STORE)
+	_check("then only the switch the player turned",
+		bodies.size() == 2 and bodies[1].has("enabled") and not bodies[1].has("values")
+		and not bodies[1].has("servers"))
 
 
 func _fragment(rel: String, item: String, field_name: String) -> void:
