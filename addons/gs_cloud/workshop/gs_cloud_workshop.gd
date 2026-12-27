@@ -296,6 +296,8 @@ func _run(game: String, cloud_client: GSCloudClient, summary: Dictionary) -> GSR
 			return GSResult.success(null)
 		summary["from_cache"] = true
 
+	if fetched.ok:
+		await _sync_item_settings(game, token)
 	_list = list
 	summary["revision"] = list.revision()
 	summary["takes_subscriptions"] = not list.accepts().is_empty()
@@ -502,6 +504,9 @@ func _candidates(list: GSCloudWorkshopList, skipped: Array, failed: Array, trust
 		if device.is_off(id):
 			skipped.append(_skip(id, version, REASON_DEVICE_OFF))
 			continue
+		if GSCloudItemSettings.is_off(_game_id, id, item.get("settings")):
+			skipped.append(_skip(id, version, REASON_TURNED_OFF))
+			continue
 		var key_id: String = str(pack.get("keyId", ""))
 		if not trusted.has(key_id):
 			_fail_pack(failed, id, version, GSError.make(
@@ -631,6 +636,8 @@ func _add_suggested(candidates: Array[Dictionary], skipped: Array) -> void:
 			version = latest
 		if device.is_off(id):
 			skipped.append(_skip(id, version, REASON_DEVICE_OFF))
+		elif GSCloudItemSettings.is_off(_game_id, id):
+			skipped.append(_skip(id, version, REASON_TURNED_OFF))
 		elif _over(candidates.size(), config.workshop_max_packs):
 			skipped.append(_skip(id, version, REASON_TOO_MANY))
 		else:
@@ -730,6 +737,28 @@ func _cloud() -> GSCloudClient:
 	if cloud != null:
 		return cloud
 	return GSRegistry.get_service(GSCloudClient.SERVICE) as GSCloudClient
+
+
+## Account item settings for [param game]: pulled and pushed with each sync (see [GSCloudItemSettings]).
+func _sync_item_settings(game: String, token: String) -> void:
+	_http.base_url = config.workshop_backbone_url
+	_http.timeout_sec = config.workshop_timeout_sec
+	var headers := {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+	var send := func(method: int, path: String, body: Variant) -> GSResult:
+		var res: GSResult
+		if method == HTTPClient.METHOD_GET:
+			res = await _http.get_json(path, headers)
+		else:
+			res = await _http.post_json(path, body, headers)
+		if not res.ok:
+			return res
+		var doc: Variant = res.value
+		if doc is Dictionary and (doc as Dictionary).has("ok"):
+			doc = (doc as Dictionary).get("data")
+		return GSResult.success(doc)
+	var synced := await GSCloudItemSettings.sync(game, send)
+	if not synced.ok:
+		GSLog.debug(CHANNEL, "item settings stay queued", {"game": game, "why": synced.error.code})
 
 
 func _token() -> String:

@@ -8,6 +8,8 @@ const SERVICE := &"gs_workshop"
 
 ## Why a pack was left out of a launch, as it appears in [code]summary.skipped[].reason[/code].
 const REASON_DEVICE_OFF := "device_off"
+## Off in the item's settings: by the player for this game, or by the server operator.
+const REASON_TURNED_OFF := "turned_off"
 const REASON_METERED := "metered"
 const REASON_SCRIPT_POLICY := "script_policy"
 const REASON_QUOTA := "quota"

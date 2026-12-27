@@ -186,7 +186,7 @@ func describe() -> Dictionary
 func describe_lines() -> PackedStringArray
 ```
 
-`CHANNEL` is `gs.cloud.workshop`. The summary is `{guest, offline, from_cache, revision, mounted: [{content_id, version}], skipped: [{content_id, version, reason}], failed: [{content_id, version, code, message}]}`; `reason` is one of `device_off`, `metered`, `script_policy`, `quota`, `too_many`, `incompatible`.
+`CHANNEL` is `gs.cloud.workshop`. The summary is `{guest, offline, from_cache, revision, mounted: [{content_id, version}], skipped: [{content_id, version, reason}], failed: [{content_id, version, code, message}]}`; `reason` is one of `device_off`, `metered`, `script_policy`, `quota`, `too_many`, `incompatible`, `turned_off` (off in the item's settings, by the player or the operator). A sync with a list from the site also pulls and pushes the account's item settings.
 
 ### What `sync()` does
 
