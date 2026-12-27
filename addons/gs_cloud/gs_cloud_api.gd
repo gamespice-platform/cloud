@@ -113,5 +113,8 @@ extends RefCounted
 # GSCloudClient.storage_notice; a relocated desktop client has no default cache size limit.
 # 53: a delete the account site asks for while its content is mounted is carried out at the store's next open, then acknowledged. The bridge's `sync` reply names
 #     the browser (`client`, GSCloudInventoryReport.client_id). Additive.
-const LEVEL := 53
+# 54: item settings (needs GameSpice Core API 73): publishing merges item_settings.json into provides.settings, `provides` keeps
+#     `settings` and `items`, GSCloudItemSettings (effective values with operator overrides, account sync), and GSCloudWorkshop
+#     leaves out items the player turned off. Additive.
+const LEVEL := 54
 const OLDEST := 1

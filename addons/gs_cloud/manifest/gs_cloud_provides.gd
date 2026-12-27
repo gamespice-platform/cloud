@@ -91,6 +91,17 @@ static func parse(d: Dictionary, strict: bool = true) -> GSResult:
 
 	if d.get("accepts") is Dictionary:
 		out["accepts"] = (d["accepts"] as Dictionary).duplicate(true)
+
+	# The item's settings schema (merged from item_settings.json at publish) and a game build's
+	# built-in items. Field rules are [GSItemSettings]'s; a client keeps what it cannot read.
+	if d.get("settings") is Array:
+		out["settings"] = (d["settings"] as Array).duplicate(true)
+	if d.get("items") is Array:
+		if strict:
+			for it: Variant in (d["items"] as Array):
+				if not (it is Dictionary) or str((it as Dictionary).get("content_id", "")) == "":
+					return GSResult.fail(GSError.CODE_INVALID, "Each of 'items' needs a content_id.")
+		out["items"] = (d["items"] as Array).duplicate(true)
 	return GSResult.success(out)
 
 

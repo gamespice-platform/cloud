@@ -59,6 +59,14 @@ Top-level fields:
 
 Every path is **relative to the pack root**, never `res://`: the index resolves it onto the mount prefix. The publisher refuses a path that is absolute, contains `..`, or names a file the pack does not ship (an imported asset counts when its `.import` marker ships, the same rule as the rest of the publisher).
 
+### Item settings and built-in items
+
+A pack can ship settings a player changes per game. The file format is in gs-core's `docs/item-settings.md`: `addons/<addon>/item_settings.json` (or one at the source root), with `item` naming **the content id being published**. Nothing else to register: publishing merges every such file, and any `settings` already in `provides.json`, into `provides.settings` (an array of fields). A bad field, a broken file or a name declared twice fails the publish; a file naming another item is left out with a warning, because a game build links other packs' addons. A source with settings but no `provides.json` gets a block holding just the settings, unless it also ships an addon (`plugin.cfg`), which needs a `provides.json`.
+
+A game build lists the packs it ships with as `items` in its `provides.json` (`[{"content_id", "title", "default"}]`), so the Workshop can turn them off and change their settings.
+
+A game reads the effective result with `GSCloudItemSettings.effective(game, content_id, fields, default_enabled)`: field defaults, then the player's device store, then the server operator's override. The game key is the last segment of the game's content id (`game-fatal-contact`).
+
 ### The kinds and their entries
 
 Every entry has `kind`, `id` (unique within the pack and kind, `[a-z0-9_]+`), `name`, and may have `category` (an id from `categories`), `thumbnail` (a pack path to an image), `tags` (string array) and `meta` (a free dictionary the consumer of that kind defines). The kind-specific fields:

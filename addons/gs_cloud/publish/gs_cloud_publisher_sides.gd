@@ -7,9 +7,11 @@ const CHANNEL := "cloud.pub"
 ## [constant PROVIDES_FILE] and [constant SIDES_FILE] live here so this file never names the publisher.
 const PROVIDES_FILE := "provides.json"
 const SIDES_FILE := "sides.json"
+const _Settings := preload("gs_cloud_publisher_settings.gd")
 
 
-## Reads, validates and completes the pack's `provides.json`; empty when the source has none.
+## Reads, validates and completes the pack's `provides.json`, adding `item_settings.json` files;
+## empty when the source has neither.
 ## `runs_code` is computed here and never taken from the author's file, because a pack that says it is
 ## data and ships a script is what the scan exists to catch. Paths are checked against what ships.
 static func provides_for(
@@ -20,19 +22,37 @@ static func provides_for(
 	dropped: Dictionary
 ) -> GSResult:
 	var file := source_dir.path_join(PROVIDES_FILE)
-	if not FileAccess.file_exists(file):
-		return GSResult.success({})
+	var written := FileAccess.file_exists(file)
+	var doc := {}
+	if written:
+		var read := GSPaths.read_json(file)
+		if not read.ok:
+			return read.wrap("Could not read %s." % PROVIDES_FILE)
+		if not (read.value is Dictionary):
+			return GSResult.fail(GSError.CODE_PARSE, "%s must be a JSON object." % PROVIDES_FILE)
+		doc = read.value
 
-	var read := GSPaths.read_json(file)
-	if not read.ok:
-		return read.wrap("Could not read %s." % PROVIDES_FILE)
-	if not (read.value is Dictionary):
-		return GSResult.fail(GSError.CODE_PARSE, "%s must be a JSON object." % PROVIDES_FILE)
-
-	var parsed := GSCloudProvides.parse(read.value as Dictionary, true)
+	var parsed := GSCloudProvides.parse(doc, true)
 	if not parsed.ok:
 		return parsed.wrap("%s is invalid." % PROVIDES_FILE)
 	var provides: Dictionary = parsed.value
+
+	var settings := _Settings.merged(
+		pub.content_id, source_dir, relatives, extra, provides.get("settings", [])
+	)
+	if not settings.ok:
+		return settings
+	if not (settings.value as Array).is_empty():
+		provides["settings"] = settings.value
+	if not written:
+		if not provides.has("settings"):
+			return GSResult.success({})
+		# A settings-only block is valid, except that a block makes an addon pack a root overlay.
+		if GSCloudProvides.is_root_overlay(provides, relatives):
+			return GSResult.fail(
+				GSError.CODE_INVALID,
+				"This pack ships settings and an addon: add a %s that says what it provides." % PROVIDES_FILE
+			)
 
 	var shipped := {}
 	for rel in relatives:
