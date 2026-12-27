@@ -7,9 +7,25 @@
 			"id": "gamemann/fc-weapon-textures-high",
 			"into": "",
 			"kind": "pack",
-			"manifest_sha256": "406df3bc3263e0048e139caca07c69596c61391fdd0fee7048cdda650202db28",
+			"manifest_sha256": "e0dfd7d5244db4d82995a8177f9ccd0c0285d814348959c9b18649b4ba6a280b",
 			"optional": false,
-			"version": "1.0.0"
+			"version": "1.1.0"
+		},
+		{
+			"id": "gamemann/fc-weapon-textures-ultra",
+			"into": "",
+			"kind": "pack",
+			"manifest_sha256": "ff0b0299ebd36a2231763d448b06609693479d4f867c410754e5636ac569ced5",
+			"optional": false,
+			"version": "1.1.0"
+		},
+		{
+			"id": "gamemann/fc-weapon-textures-very-high",
+			"into": "",
+			"kind": "pack",
+			"manifest_sha256": "1c3d6edf27aed8b10b9904cc066a46d80ffbc856642ef8d39389e52665b94f4f",
+			"optional": false,
+			"version": "1.1.0"
 		},
 		{
 			"id": "gamemann/game-fatal-contact",
