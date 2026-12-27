@@ -46,18 +46,57 @@ static func keep_all(store: RefCounted) -> int:
 const EMPTY_SHA256 := "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
 
+## The [GSLoadProgress] stage of a scan running off the main thread.
+const SCAN_STAGE := &"content_cache"
+
+
+## Counters the scanning thread writes and the main thread reads.
+class Progress:
+	extends RefCounted
+	var done := 0
+	var total := 0
+	var emptied := 0
+
+
+## [method scan_objects] on a worker thread, awaiting frames until it is done: a cold cache of thousands of objects took 30 s,
+## and on the main thread the window froze for all of it. Inline on web (its user:// calls are proxied to the main thread) and
+## with no [SceneTree] to wait on.
+static func scan_off_thread(dir: String, on_disk: Dictionary[String, int]) -> int:  # hot-script: menu cache scan at open
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or GSPlatform.is_web():
+		return scan_objects(dir, on_disk)
+	var progress := Progress.new()
+	var task := WorkerThreadPool.add_task(
+		func() -> void: progress.emptied = scan_objects(dir, on_disk, progress), false, "gs-cloud cache scan"
+	)
+	GSLoadProgress.set_label(SCAN_STAGE, "Checking downloaded content")
+	while not WorkerThreadPool.is_task_completed(task):
+		if progress.total > 0:
+			GSLoadProgress.report(SCAN_STAGE, progress.done, progress.total)
+		await tree.process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
+	GSLoadProgress.finish(SCAN_STAGE)
+	return progress.emptied
+
+
 ## Fills [param on_disk] with the objects in [param dir] as `hash -> size` and returns how many lost ones it deleted. An empty
 ## file whose name is not the hash of nothing is a lost object, not content: on web a value the browser could no longer read
 ## comes back as an empty file (gs_web.js). Kept, it would pass has() and fail the mount's verification; removed, the index
 ## drops it and it is fetched again.
-static func scan_objects(dir: String, on_disk: Dictionary[String, int]) -> int:
+static func scan_objects(dir: String, on_disk: Dictionary[String, int], progress: Progress = null) -> int:  # hot-script: menu cache scan at open
 	var emptied := 0
-	for rel in GSPaths.list_files_recursive(dir):
+	var rels := GSPaths.list_files_recursive(dir)
+	if progress != null:
+		progress.total = rels.size()
+	for rel in rels:
+		if progress != null:
+			progress.done += 1
 		var name := rel.get_file()
 		if name.length() != 64:
 			continue
 		var path := dir.path_join(rel)
-		var size := GSPaths.file_size(path)
+		# A stat, not an open: a virus scanner reads every file a program opens.
+		var size := FileAccess.get_size(path)
 		if size == 0 and name != EMPTY_SHA256:
 			DirAccess.remove_absolute(path)
 			emptied += 1

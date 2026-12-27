@@ -109,9 +109,7 @@ var addon_api: GSAddonApi = GSAddonApi.new()
 var _phase: Phase = Phase.IDLE
 var _http: GSHttp = null
 
-## The client objects are downloaded through, separate from the manifest's.
-##
-## The manifest's response cap is right for an unverified document and wrong for an object, whose size is signed and whose bytes are hash-checked: sharing one node left packs over 8 MiB undeliverable.
+## Objects get their own client: the manifest's response cap, shared, left packs over 8 MiB undeliverable.
 var _object_http: GSHttp = null
 
 ## The verified published mirror list (API 13), or null for origin only.
@@ -120,6 +118,7 @@ var _mirror_list: GSCloudMirrorList = null
 ## Probes mirrors in [method load_mirror_list]; its own node because ranking overrides its timeout.
 var _probe_http: GSHttp = null
 var _started: bool = false
+var _start_once := preload("gs_cloud_once.gd").new()
 var _registered_name: StringName = &""
 
 ## content_key -> GSCloudManifest, for everything currently mounted.
@@ -135,9 +134,7 @@ var session_tag: StringName = GSContentIndex.SESSION_ONLINE
 var _mount_opts: Dictionary = {}
 
 
-## Publishes the client so addons can find it.
-## In [method Node._ready], not [method start], because start awaits and a consumer resolving the service
-## in between would get null. [method acquire] starts itself if needed.
+## Publishes the client here, not in [method start], which awaits: a consumer would resolve null meanwhile.
 func _ready() -> void:
 	if Engine.is_editor_hint() or not register_service:
 		return
@@ -149,13 +146,15 @@ func _ready() -> void:
 	GSRegistry.register(_registered_name, self)
 
 
-## Opens the cache and prepares the sources. Must be awaited before [method acquire].
-## Not in _ready because it awaits the browser's storage quota; without the ceiling the cache
-## would refuse valid downloads or accept ones it cannot store.
+## Opens the cache and prepares the sources; await it before [method acquire]. Not in _ready: it waits for the disk scan
+## and the browser's storage quota (no ceiling = refused or unstorable downloads). Overlapping callers share one start.
 func start() -> GSResult:
 	if _started:
 		return GSResult.success(self)
+	return await _start_once.run(open_once)
 
+
+func open_once() -> GSResult:
 	if config == null:
 		config = GSCloudConfig.new()
 
@@ -186,10 +185,12 @@ func start() -> GSResult:
 	_object_http.max_response_bytes = 0
 	add_child(_object_http)
 
-	store = GSCloudStore.new(config)
-	var opened := await store.open()
+	# Published once open, so nothing reads a half-loaded index.
+	var opening := GSCloudStore.new(config)
+	var opened := await opening.open()
 	if not opened.ok:
 		return _fail(opened.error)
+	store = opening
 
 	store.sweep_partials()
 	content.attach(store, config)
@@ -228,9 +229,8 @@ func _exit_tree() -> void:
 func _resolve_scheduler() -> void:
 	if scheduler_ref == null:
 		scheduler_ref = GSNodeRef.of_created(&"CloudScheduler", GSScheduler)
-		# Runs on the main thread in a browser: a worker's user:// calls are proxied to it
-		# and answered between frames (~350 ms an object on FC's threaded shell).
-		# Sliced on the main thread, the same verify takes seconds.
+		# Runs on the main thread in a browser: a worker's user:// calls are proxied to it and answered between
+		# frames (~350 ms an object on FC's threaded shell); sliced on the main thread the same verify takes seconds.
 		if GSPlatform.is_web() and get_node_or_null(^"CloudScheduler") == null:
 			_add_scheduler()
 

@@ -75,7 +75,9 @@ func open() -> GSResult:
 	if config.request_persistent_storage and GSPlatform.is_web():
 		GSWeb.request_persistent_storage()
 
-	_load_index()
+	var on_disk: Dictionary[String, int] = {}
+	var emptied: int = await _Sweep.scan_off_thread(config.objects_dir(), on_disk)
+	_load_index(on_disk, emptied)
 	packs.load_file()
 	_Deferred.run(self)
 	if config.sweep_ephemeral_on_open:
@@ -550,7 +552,7 @@ func _forget(sha256: String) -> void:
 	_index_dirty = true
 
 
-func _load_index() -> void:
+func _load_index(on_disk: Dictionary[String, int], emptied: int) -> void:
 	_index.clear()
 	_total_bytes = 0
 
@@ -559,12 +561,12 @@ func _load_index() -> void:
 		# No index, or an unreadable one. Rebuilding from the directory is always
 		# possible because the filenames *are* the hashes — the index is a cache
 		# of metadata, never the source of truth.
-		_rebuild_index()
+		_rebuild_index(on_disk, emptied)
 		return
 
 	var data: Variant = res.value
 	if not (data is Dictionary):
-		_rebuild_index()
+		_rebuild_index(on_disk, emptied)
 		return
 
 	var d := data as Dictionary
@@ -572,12 +574,12 @@ func _load_index() -> void:
 		GSLog.info(
 			CHANNEL, "index format changed; rebuilding", {"had": d.get("version")}
 		)
-		_rebuild_index()
+		_rebuild_index(on_disk, emptied)
 		return
 
 	var objects: Variant = d.get("objects", {})
 	if not (objects is Dictionary):
-		_rebuild_index()
+		_rebuild_index(on_disk, emptied)
 		return
 
 	for h in (objects as Dictionary):
@@ -596,7 +598,7 @@ func _load_index() -> void:
 		}
 		_total_bytes += int(e.get("size", 0))
 
-	_reconcile_with_disk()
+	_reconcile_with_disk(on_disk, emptied)
 
 
 ## Makes the loaded index agree with what is actually in [code]objects/[/code].
@@ -604,11 +606,8 @@ func _load_index() -> void:
 ## at sync end, mount and prune, so an unclean shutdown leaves valid objects a parseable index never
 ## heard of, and [method _rebuild_index] never runs. An untracked object is never re-downloaded or
 ## evicted and is missing from [member _total_bytes], so the cache grows past its ceiling permanently.
-## One directory walk at open, which a missing index costs anyway.
-func _reconcile_with_disk() -> void:
-	var on_disk: Dictionary[String, int] = {}
-	var emptied := _Sweep.scan_objects(config.objects_dir(), on_disk)
-
+## [param on_disk] and [param emptied] come from the one directory walk at open, which a missing index costs anyway.
+func _reconcile_with_disk(on_disk: Dictionary[String, int], emptied: int) -> void:
 	var now := int(Time.get_unix_time_from_system())
 	var adopted := 0
 	var adopted_bytes := 0
@@ -658,17 +657,17 @@ func _reconcile_with_disk() -> void:
 		)
 
 
-## Rebuilds the index by walking the object directory.
+## Rebuilds the index from the object directory's walk.
 ## Possible because a filename is a hash; only last-use times and references are lost, and they are
 ## re-added on the next mount and restarted from now.
-func _rebuild_index() -> void:
+func _rebuild_index(on_disk: Dictionary[String, int], emptied: int) -> void:
 	_index.clear()
 	_total_bytes = 0
 
 	# The same walk [method _reconcile_with_disk] does, against an empty index —
 	# every object on disk is adopted. Keeping one implementation means a rebuilt
 	# index and a reconciled one cannot disagree about what the directory says.
-	_reconcile_with_disk()
+	_reconcile_with_disk(on_disk, emptied)
 	_index_dirty = true
 
 	GSLog.info(

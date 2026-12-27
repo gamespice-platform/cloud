@@ -640,7 +640,7 @@ addons/gs_cloud/store/gs_cloud_store.gd::<members>::untyped_array	2
 addons/gs_cloud/store/gs_cloud_store.gd::_load_index::untyped_array	1
 addons/gs_cloud/store/gs_cloud_store.gd::_move_file::string_build	1
 addons/gs_cloud/store/gs_cloud_store.gd::_rebuild_index::alloc	1
-addons/gs_cloud/store/gs_cloud_store.gd::_reconcile_with_disk::alloc	3
+addons/gs_cloud/store/gs_cloud_store.gd::_reconcile_with_disk::alloc	2
 addons/gs_cloud/store/gs_cloud_store.gd::_record::alloc	2
 addons/gs_cloud/store/gs_cloud_store.gd::_resolve_limit::alloc	2
 addons/gs_cloud/store/gs_cloud_store.gd::_resolve_limit::untyped_array	1

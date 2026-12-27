@@ -453,7 +453,7 @@ addons/gs_cloud/store/gs_cloud_store.gd::_forget::hot_gdscript	6
 addons/gs_cloud/store/gs_cloud_store.gd::_is_embedded::hot_gdscript	9
 addons/gs_cloud/store/gs_cloud_store.gd::_move_file::hot_gdscript	10
 addons/gs_cloud/store/gs_cloud_store.gd::_rebuild_index::hot_gdscript	9
-addons/gs_cloud/store/gs_cloud_store.gd::_reconcile_with_disk::hot_gdscript	38
+addons/gs_cloud/store/gs_cloud_store.gd::_reconcile_with_disk::hot_gdscript	36
 addons/gs_cloud/store/gs_cloud_store.gd::_record::hot_gdscript	10
 addons/gs_cloud/store/gs_cloud_store.gd::_request_persist::hot_gdscript	2
 addons/gs_cloud/store/gs_cloud_store.gd::_resolve_limit::hot_gdscript	26
@@ -504,7 +504,6 @@ addons/gs_cloud/store/gs_cloud_store_report.gd::disk_free::hot_gdscript	6
 addons/gs_cloud/store/gs_cloud_store_report.gd::quota_detail::hot_gdscript	22
 addons/gs_cloud/store/gs_cloud_store_sweep.gd::drop_web_leftovers::hot_gdscript	6
 addons/gs_cloud/store/gs_cloud_store_sweep.gd::keep_all::hot_gdscript	9
-addons/gs_cloud/store/gs_cloud_store_sweep.gd::scan_objects::hot_gdscript	13
 addons/gs_cloud/store/gs_cloud_store_sweep.gd::sweep::hot_gdscript	19
 addons/gs_cloud/transfer/gs_cloud_chunker.gd::_mask::hot_gdscript	1
 addons/gs_cloud/transfer/gs_cloud_chunker.gd::assemble::hot_gdscript	12
