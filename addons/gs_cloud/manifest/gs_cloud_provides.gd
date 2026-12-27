@@ -92,17 +92,26 @@ static func parse(d: Dictionary, strict: bool = true) -> GSResult:
 	if d.get("accepts") is Dictionary:
 		out["accepts"] = (d["accepts"] as Dictionary).duplicate(true)
 
-	# The item's settings schema (merged from item_settings.json at publish) and a game build's
-	# built-in items. Field rules are [GSItemSettings]'s; a client keeps what it cannot read.
-	if d.get("settings") is Array:
-		out["settings"] = (d["settings"] as Array).duplicate(true)
-	if d.get("items") is Array:
+	var listed := _parse_item_lists(d, out, strict)
+	if not listed.ok:
+		return listed
+	return GSResult.success(out)
+
+
+## The item's settings schema (merged from item_settings.json at publish) and a game build's built-in
+## items, copied into [param out]. Field rules are [GSItemSettings]'s; a client keeps what it cannot read.
+static func _parse_item_lists(d: Dictionary, out: Dictionary, strict: bool) -> GSResult: # perf-lint: allow untyped_array parsed manifest JSON
+	var settings: Variant = d.get("settings")
+	if settings is Array:
+		out["settings"] = settings.duplicate(true)
+	var items: Variant = d.get("items")
+	if items is Array:
 		if strict:
-			for it: Variant in (d["items"] as Array):
+			for it: Variant in items:
 				if not (it is Dictionary) or str((it as Dictionary).get("content_id", "")) == "":
 					return GSResult.fail(GSError.CODE_INVALID, "Each of 'items' needs a content_id.")
-		out["items"] = (d["items"] as Array).duplicate(true)
-	return GSResult.success(out)
+		out["items"] = items.duplicate(true)
+	return GSResult.success(null)
 
 
 static func _check_entry(ed: Dictionary, kind: String, id: String, cat_ids: Dictionary, seen: Dictionary) -> GSResult:

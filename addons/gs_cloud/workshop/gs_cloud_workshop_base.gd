@@ -28,6 +28,23 @@ const REASON_ADDON_UNAPPROVED := "addon_unapproved"
 ## release is newer (a subscription never replaces a build's addon files).
 const REASON_ADDON_BUILT := "addon_built"
 
+## -1 asks the platform, 0 and 1 force the answer (tests, and a host that knows better).
+var force_metered: int = -1
+
+## The platform sent with the list request, [code]web[/code], [code]desktop[/code] or
+## [code]mobile[/code]; empty asks [method client_platform]. The site holds its code-review
+## policy per platform (a browser's sandbox apart from a native build's whole machine), so this
+## decides which script packs it lists, and the [code]approved[/code] it reports is approval
+## for that platform. Forcing it is for tests and for a host that knows better, and only ever
+## toward the stricter side: [code]web[/code] is refused unless this build is a browser one
+## (logged once, and [method client_platform] is sent instead), because a pack cleared for the
+## browser's sandbox may still call [code]OS.execute[/code], which only a native build can run.
+## [code]desktop[/code] and [code]mobile[/code] are both native and always accepted; anything
+## else is refused the same way.
+var force_platform: String = ""
+
+var _platform_refusal_logged: bool = false
+
 ## [param done] of [param total] packs, and the bytes of what had to be downloaded. [param current]
 ## is the pack being worked on, for a loading bar.
 signal progress(done: int, total: int, bytes_done: int, bytes_total: int, current: String)
@@ -178,3 +195,32 @@ static func subscription_signer(manifest: GSCloudManifest, trusted: PackedString
 	if not verified.ok:
 		return GSResult.fail(GSError.CODE_FORBIDDEN, "The manifest is not signed by the key it names.", key_id)
 	return GSResult.success(key_id)
+
+
+## Metered when the browser reports Save-Data or a cellular connection, or on a phone with nothing
+## saying otherwise. One method on purpose: a platform that later exposes a real answer replaces it.
+func is_metered() -> bool:
+	if force_metered >= 0:
+		return force_metered == 1
+	if GSWeb.available():
+		return GSWeb.is_metered()
+	return GSPlatform.is_mobile()
+
+
+## The platform this instance sends: [member force_platform] when set and allowed, else
+## [method client_platform]. The site trusts this claim only for the client's own safety (it
+## decides what is listed as approved), so a native build never claims [code]web[/code].
+func request_platform() -> String:
+	var forced := force_platform.strip_edges().to_lower()
+	if forced == "":
+		return client_platform()
+	var own := client_platform()
+	var native_ok := forced == "desktop" or forced == "mobile"
+	if forced == own or native_ok:
+		return forced
+	if not _platform_refusal_logged:
+		_platform_refusal_logged = true
+		GSLog.warn(CHANNEL, "force_platform refused: this build is not that platform", { # perf-lint: allow alloc logged once per process
+			"forced": forced, "sent": own,
+		})
+	return own

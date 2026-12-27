@@ -187,5 +187,40 @@ static func _server_version(send: Callable, key: String, content_id: String) -> 
 	return 0
 
 
+## [method sync] for a caller with nothing to do on failure: what was not sent stays queued.
+static func sync_queued(game: String, send: Callable) -> void:
+	var done := await sync(game, send)
+	if not done.ok:
+		GSLog.debug(CHANNEL, "item settings stay queued", {"game": game, "why": done.error.code})
+
+
+## [method push], the same way.
+static func push_queued(game: String, send: Callable) -> void:
+	var done := await push(game, send)
+	if not done.ok:
+		GSLog.debug(CHANNEL, "item settings stay queued", {"game": game, "why": done.error.code})
+
+
+## The `send` the calls above make their requests with: [param http] against [param base_url] as
+## [param token], answering the response's `data`.
+static func sender(http: GSHttp, base_url: String, timeout_sec: float, token: String) -> Callable:
+	http.base_url = base_url
+	http.timeout_sec = timeout_sec
+	var headers := {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+	var send := func(method: int, path: String, body: Variant) -> GSResult:
+		var res: GSResult
+		if method == HTTPClient.METHOD_GET:
+			res = await http.get_json(path, headers)
+		else:
+			res = await http.post_json(path, body, headers)
+		if not res.ok:
+			return res
+		var doc: Variant = res.value
+		if doc is Dictionary and (doc as Dictionary).has("ok"):
+			doc = (doc as Dictionary).get("data")
+		return GSResult.success(doc)
+	return send
+
+
 static func _short(game: String) -> String:
 	return game_key(game).trim_prefix("game-").trim_prefix("mg-")

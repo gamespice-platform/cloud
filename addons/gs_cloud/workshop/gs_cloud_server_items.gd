@@ -63,3 +63,56 @@ static func servers_of(game: String, content_id: String, listed: Variant = null)
 	if mine["has_servers"] or mine["dirty"] or not listed is Dictionary:
 		return mine["servers"]
 	return GSItemSettingsStore.clean_servers((listed as Dictionary).get("servers"))
+
+
+## The content ids of [param required] (`<id>@<version>` each).
+static func required_ids(required: PackedStringArray) -> PackedStringArray:
+	var out := PackedStringArray()
+	for pack in required:
+		out.append(pack.get_slice("@", 0))
+	return out
+
+
+## Whether a join's sync knew the account's list, or that there is none: only then is what the server
+## required recorded.
+static func knows_list(synced: GSResult) -> bool:
+	return synced.ok and str((synced.value as Dictionary).get("reason", "")) != "offline_no_cache"
+
+
+## The skip reason the settings give a listed item on server [param key], else "".
+static func held_back(game: String, content_id: String, item: Dictionary, key: Variant) -> String:
+	var listed: Variant = item.get("settings")
+	if GSCloudItemSettings.is_off(game, content_id, listed):
+		return GSCloudWorkshop.REASON_TURNED_OFF
+	if not GSItemSettingsStore.on_for_server(servers_of(game, content_id, listed), key):
+		return GSCloudWorkshop.REASON_OTHER_SERVER
+	return ""
+
+
+## [method wanted] minus what the sync already has or may not take: a listed subscription (judged
+## already, whatever the verdict), a candidate, a pack the server requires, an addon the build ships,
+## and what is off on this device or in its settings.
+static func unsubscribed(game: String, key: Variant, required: PackedStringArray,
+		listed: GSCloudWorkshopList, candidates: Array[Dictionary],
+		device: GSCloudWorkshopDevice) -> PackedStringArray:
+	var have := {}
+	for c in candidates:
+		have[c["id"]] = true
+	for item: Variant in (listed.items() if listed != null else []):
+		have[str(GSCloudWorkshopList.pack_of(item).get("contentId", ""))] = true
+	var built: Dictionary = GSCloudAddonSet.built_versions()
+	var out := PackedStringArray()
+	for id in wanted(game, key):
+		if have.has(id) or required.has(id) or built.has(id.get_file()) or device.is_off(id) \
+				or GSCloudItemSettings.is_off(game, id):
+			continue
+		out.append(id)
+	return out
+
+
+## The candidate a sync plans for an id the player wants without a subscription.
+static func candidate(content_id: String, version: String) -> Dictionary:
+	return {
+		"id": content_id, "version": version, "item": {}, "pack": {"manifestUrl": ""},
+		"title": content_id.get_slice("/", 1), "wanted": true,
+	}
