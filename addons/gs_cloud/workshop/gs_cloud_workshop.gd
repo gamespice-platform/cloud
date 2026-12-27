@@ -166,7 +166,7 @@ func sync(game_content_id: String) -> GSResult:
 ## subscribed or turned-on items that are on for this server and not in its own set, and only those
 ## that run no code and add no addon: the server does not know them. Then records what the server
 ## required. [param required] is `<id>@<version>` each, the game's own pack left out.
-func sync_server(game_content_id: String, key: String, server_name: String,
+func sync_server(game_content_id: String, key: Variant, server_name: String,
 		required: PackedStringArray) -> GSResult:
 	if _syncing:
 		return GSResult.fail(GSError.CODE_STATE, "A Workshop sync is already running.")

@@ -9,18 +9,25 @@ extends RefCounted
 ## The key the player's server lists use: the challenge's `join_audience`, else its `server_id`,
 ## else the address as `host:port`, lowercased and without a scheme or path.
 static func server_key(join_audience: String, server_id: String, address: String) -> String:
-	for named: String in [join_audience.strip_edges(), server_id.strip_edges()]:
-		if named != "":
-			return named.left(GSItemSettingsStore.MAX_SERVER_KEY)
+	var keys := server_keys(join_audience, server_id, address)
+	return "" if keys.is_empty() else keys[0]
+
+
+## Every key this server can be listed under, the one to record first. A list entry matches any.
+static func server_keys(join_audience: String, server_id: String, address: String) -> PackedStringArray:
 	var at := address.strip_edges().to_lower()
 	if at.contains("://"):
 		at = at.get_slice("://", 1)
-	return at.get_slice("/", 0).left(GSItemSettingsStore.MAX_SERVER_KEY)
+	var out := PackedStringArray()
+	for named: String in [join_audience.strip_edges(), server_id.strip_edges(), at.get_slice("/", 0)]:
+		if named != "" and not out.has(named):
+			out.append(named)
+	return GSItemSettingsStore.server_aliases(out)
 
 
 ## Records the packs a join required ([param required] is `<id>@<version>` each; never the game's own
 ## pack, nor one the game ships with). [param listed] is the account's Workshop list, or null.
-static func record(game: String, key: String, server_name: String, required: PackedStringArray,
+static func record(game: String, key: Variant, server_name: String, required: PackedStringArray,
 		listed: GSCloudWorkshopList, path: String = GSItemSettingsStore.PATH) -> void:
 	var of_game := GSCloudItemSettings.game_key(game)
 	var skip := {}
@@ -38,7 +45,7 @@ static func record(game: String, key: String, server_name: String, required: Pac
 
 ## Content ids the player wants on server [param key] ("" is solo) whether subscribed or not:
 ## turned on by hand, or given a server choice that covers it.
-static func wanted(game: String, key: String, path: String = GSItemSettingsStore.PATH) -> PackedStringArray:
+static func wanted(game: String, key: Variant, path: String = GSItemSettingsStore.PATH) -> PackedStringArray:
 	var out := PackedStringArray()
 	var all := GSItemSettingsStore.entries(GSCloudItemSettings.game_key(game), path)
 	for id: String in all:
