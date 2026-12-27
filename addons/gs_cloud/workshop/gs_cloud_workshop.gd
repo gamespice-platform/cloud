@@ -739,8 +739,26 @@ func _cloud() -> GSCloudClient:
 	return GSRegistry.get_service(GSCloudClient.SERVICE) as GSCloudClient
 
 
+## Sends the unsent item settings for [param game] now; a guest's or an offline change stays queued for
+## the next sync.
+func push_item_settings(game: String) -> void:
+	var token := _token()
+	if token == "" or config == null:
+		return
+	var sent := await GSCloudItemSettings.push(game, _item_send(token))
+	if not sent.ok:
+		GSLog.debug(CHANNEL, "item settings stay queued", {"game": game, "why": sent.error.code})
+
+
 ## Account item settings for [param game]: pulled and pushed with each sync (see [GSCloudItemSettings]).
 func _sync_item_settings(game: String, token: String) -> void:
+	var synced := await GSCloudItemSettings.sync(game, _item_send(token))
+	if not synced.ok:
+		GSLog.debug(CHANNEL, "item settings stay queued", {"game": game, "why": synced.error.code})
+
+
+## The `send` [GSCloudItemSettings] makes its requests with.
+func _item_send(token: String) -> Callable:
 	_http.base_url = config.workshop_backbone_url
 	_http.timeout_sec = config.workshop_timeout_sec
 	var headers := {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
@@ -756,9 +774,7 @@ func _sync_item_settings(game: String, token: String) -> void:
 		if doc is Dictionary and (doc as Dictionary).has("ok"):
 			doc = (doc as Dictionary).get("data")
 		return GSResult.success(doc)
-	var synced := await GSCloudItemSettings.sync(game, send)
-	if not synced.ok:
-		GSLog.debug(CHANNEL, "item settings stay queued", {"game": game, "why": synced.error.code})
+	return send
 
 
 func _token() -> String:
