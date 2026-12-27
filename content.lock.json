@@ -4,6 +4,14 @@
 	"origin": "https://content.gamespice.net/content",
 	"packs": [
 		{
+			"id": "gamemann/fc-weapon-textures-high",
+			"into": "",
+			"kind": "pack",
+			"manifest_sha256": "406df3bc3263e0048e139caca07c69596c61391fdd0fee7048cdda650202db28",
+			"optional": false,
+			"version": "1.0.0"
+		},
+		{
 			"id": "gamemann/game-fatal-contact",
 			"into": "",
 			"kind": "pack",
