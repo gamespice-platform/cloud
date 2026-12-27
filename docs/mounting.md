@@ -67,3 +67,7 @@ does not help, it is read by the editor scan and not by this walk. An exported b
 no tree, and its mounts log `load_ms` of 10 to 15. Measure a slow first mount by timing a bare
 `load_resource_pack` in a scene of the same project before looking at the mounter. Keep large link farms outside the
 project directory.
+
+A mount does not hold the menu still. Writing the pack file runs on a thread (not on the web), one mount runs at a
+time, and a project run from source also makes the `load_resource_pack` call on a thread. An exported build calls it
+inline, so no other thread touches the engine's file table there.

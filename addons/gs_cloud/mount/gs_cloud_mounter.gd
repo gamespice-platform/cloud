@@ -28,6 +28,7 @@ var config: GSCloudConfig
 
 ## content_key -> {manifest, prefix, mounted_at, files}
 var _mounts: Dictionary = {}
+static var _busy: bool = false
 
 
 func _init(p_config: GSCloudConfig) -> void:
@@ -43,6 +44,23 @@ func mount(
 	store: GSCloudStore,
 	scheduler: GSScheduler = null,
 	options: Dictionary = {}
+) -> GSResult:
+	# One mount at a time, across mounters: a mount spans frames, and a second ask for the same content
+	# has to find the first one recorded.
+	var tree := Engine.get_main_loop() as SceneTree
+	while _busy and tree != null:
+		await tree.process_frame
+	_busy = true
+	var result := await _mount_locked(manifest, store, scheduler, options)
+	_busy = false
+	return result
+
+
+func _mount_locked(
+	manifest: GSCloudManifest,
+	store: GSCloudStore,
+	scheduler: GSScheduler,
+	options: Dictionary
 ) -> GSResult:
 	var engine_check := manifest.validate()
 	if not engine_check.ok:
@@ -105,7 +123,7 @@ func mount(
 
 	# Where a mount's time goes (msec), in its "mounted" line: a web join can be diagnosed from its log alone.
 	var t_build := Time.get_ticks_msec()
-	var built := _build_pack(manifest, store, wanted, pack_path)
+	var built := await _build_pack(manifest, store, wanted, pack_path)
 	if not built.ok:
 		return built
 
@@ -115,9 +133,7 @@ func mount(
 	# replace_files stays false. With version-namespaced prefixes nothing needs
 	# replacing, and enabling it would let downloaded content shadow files the
 	# host project shipped — including its scripts.
-	var ok := ProjectSettings.load_resource_pack(
-		pack_path, config.allow_replace_files
-	)
+	var ok := await _load_pack(pack_path)
 
 	if not ok:
 		return GSResult.fail(
@@ -208,6 +224,42 @@ static func _groups_of(options: Dictionary) -> PackedStringArray:
 
 ## The files [param wanted] has that the mount in [param held] lacks, as a second pack at the
 ## same prefix. The checks are [method mount]'s, applied to the difference.
+## An exported build mounts in 10 to 30 ms and does it here. A project run from source walks res:// on the first
+## call (2 to 52 seconds measured), so there it goes on a thread and frames keep being drawn.
+func _load_pack(pack_path: String) -> bool:
+	var call := ProjectSettings.load_resource_pack.bind(pack_path, config.allow_replace_files)
+	if not OS.has_feature("editor"):
+		return call.call()
+	return await _off_main(call)
+
+
+## [param work] on its own thread, awaited frame by frame; inline on the web, which has no threads to spare.
+func _off_main(work: Callable) -> Variant:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or OS.has_feature("web"):
+		return work.call()
+	var thread := Thread.new()
+	if thread.start(work) != OK:
+		return work.call()
+	while thread.is_alive():
+		await tree.process_frame
+	return thread.wait_to_finish()
+
+
+## The copy and hashing of a pack's files (up to 600 ms in a player's log): [param entries] are [target, source]
+## pairs. Touches nothing but its own packer, so it is safe off the main thread.
+static func _write_pack(part_path: String, entries: Array[PackedStringArray]) -> Array:
+	var packer := PCKPacker.new()
+	var err := packer.pck_start(part_path)
+	if err != OK:
+		return [err, "creating"]
+	for entry: PackedStringArray in entries:
+		err = packer.add_file(entry[0], entry[1])
+		if err != OK:
+			return [err, "adding '%s' to" % entry[0]]
+	return [packer.flush(), "writing"]
+
+
 func _mount_more(
 	manifest: GSCloudManifest,
 	store: GSCloudStore,
@@ -238,11 +290,11 @@ func _mount_more(
 			return verified
 
 	var pack_path := _pack_path(manifest, extra)
-	var built := _build_pack(manifest, store, extra, pack_path)
+	var built := await _build_pack(manifest, store, extra, pack_path)
 	if not built.ok:
 		return built
 
-	if not ProjectSettings.load_resource_pack(pack_path, config.allow_replace_files):
+	if not await _load_pack(pack_path):
 		return GSResult.fail(
 			GSError.CODE_IO, "The engine refused to mount the content pack.", pack_path
 		)
@@ -303,38 +355,20 @@ func _build_pack(
 	# Written aside and renamed when complete: a pack cut short has no file table, and the
 	# engine reads its header as a count of about a billion entries and never returns.
 	var part_path := pack_path + ".part"
-	var packer := PCKPacker.new()
-	var err := packer.pck_start(part_path)
-	if err != OK:
-		return GSResult.failure(
-			GSError.from_engine(err, "creating pack '%s'" % pack_path)
-		)
-
 	var prefix := manifest.mount_prefix()
-	var added := 0
-
+	var entries: Array[PackedStringArray] = []
 	for f in files:
-		if not store.has(f.sha256):
-			# Optional and absent. Skipped rather than failed — required files
-			# were checked before we got here.
-			continue
+		# Optional and absent ones are skipped rather than failed: required files
+		# were checked before we got here.
+		if store.has(f.sha256):
+			entries.append(PackedStringArray([prefix.path_join(f.path), store.path_for(f.sha256)]))
 
-		var target := prefix.path_join(f.path)
-		var source := store.path_for(f.sha256)
-
-		err = packer.add_file(target, source)
-		if err != OK:
-			return GSResult.failure(
-				GSError.from_engine(err, "adding '%s' to the pack" % f.path)
-			)
-		added += 1
-
-	err = packer.flush(false)
+	var written: Array = await _off_main(_write_pack.bind(part_path, entries))
+	var err: int = written[0]
 	if err != OK:
 		return GSResult.failure(
-			GSError.from_engine(err, "writing pack '%s'" % pack_path)
+			GSError.from_engine(err, "%s pack '%s'" % [written[1], pack_path])
 		)
-	packer = null
 	err = DirAccess.rename_absolute(part_path, pack_path)
 	if err != OK:
 		return GSResult.failure(
@@ -351,7 +385,7 @@ func _build_pack(
 		"built pack",
 		{
 			"pack": pack_path.get_file(),
-			"files": added,
+			"files": entries.size(),
 			"size": GSPaths.format_bytes(GSPaths.file_size(pack_path)),
 		}
 	)
