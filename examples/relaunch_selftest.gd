@@ -2,13 +2,14 @@ extends Node
 
 ## A second launch on the same cache asks the network for no object: a versioned `ensure` is answered from the
 ## kept manifest and the store, a newest-version ask may refetch the manifest only, a lost object refetches just that one.
+## Off the web the built pack is the only copy of what it holds: losing a loose object costs nothing, losing the pack fetches.
 ## Run: godot --headless --path . res://examples/relaunch_selftest.tscn
 
 const TestServer := preload("res://examples/http_test_server.gd")
 const WORK := "user://gs_cloud_relaunch"
 const ID := "relaunch_test/game"
 const VERSION := "1.0.0"
-const CHECKS := 8
+const CHECKS := 11
 
 var _failures := 0
 var _checks := 0
@@ -69,7 +70,36 @@ func _run() -> void:
 	_check("a lost object is fetched again", healed.ok and _objects(cdn) >= 1, str(healed.error))
 	_check("and only that one", _objects(cdn) <= 1, str(cdn.log))
 	_drop(fourth)
+
+	# The same on a cache whose packs replaced the objects.
+	cache = WORK.path_join("cache_packed")
+	var fifth := await _client(cache, cdn, false)
+	await fifth.ensure(StringName(ID), VERSION)
+	_drop(fifth)
+	cdn.log.clear()
+	var sixth := await _client(cache, cdn, false)
+	await sixth.ensure(StringName(ID), VERSION)
+	_check("a relaunch on packs alone fetches no object", _first_object(cache) == "" and _objects(cdn) == 0, str(cdn.log))
+	_drop(sixth)
+	var packs := cache.path_join("packs")
+	var gone := 0
+	for f in DirAccess.get_files_at(packs):
+		if f.ends_with(".pck"):
+			gone += 1
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(packs.path_join(f)))
+	cdn.log.clear()
+	var seventh := await _client(cache, cdn, false)
+	healed = await seventh.ensure(StringName(ID), VERSION)
+	_check("a lost pack is fetched again", healed.ok and _objects(cdn) >= 1, "%d packs, %s" % [gone, healed.error])
+	_check("and there was one pack to lose", gone == 1, str(gone))
+	_drop(seventh)
 	cdn.stop()
+
+
+## Built packs outside the cache, as on web, where the objects stay.
+class WebConfig extends GSCloudConfig:
+	func packs_dir() -> String:
+		return cache_dir + "_memory"
 
 
 ## Requests for pack files: everything except the manifest, requires.json and latest.json.
@@ -90,8 +120,8 @@ func _first_object(cache: String) -> String:
 	return ""
 
 
-func _client(cache: String, cdn: Node) -> GSCloudClient:
-	var config := GSCloudConfig.new()
+func _client(cache: String, cdn: Node, web := true) -> GSCloudClient:
+	var config: GSCloudConfig = WebConfig.new() if web else GSCloudConfig.new()
 	config.cache_dir = cache
 	config.require_signed_manifests = false
 	config.file_timeout_sec = 5.0
