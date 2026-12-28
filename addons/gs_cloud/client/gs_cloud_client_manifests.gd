@@ -46,7 +46,7 @@ static func resolve(c: Node,
 	# A version is immutable, so the copy kept when it was first fetched and verified is the answer: a second launch asks nobody. Not for a pinned
 	# or local address, which exist to be checked against the source, nor when the kept copy no longer verifies (then it is fetched again).
 	if version != "" and manifest_url == "":
-		var held := _kept_for(c, id, effective_version, candidates)
+		var held: GSResult = await _kept_for(c, id, effective_version, candidates)
 		if held != null:
 			return held
 
@@ -112,7 +112,7 @@ static func resolve(c: Node,
 
 	# Offline, or the CDN is down: content this machine already holds still starts, from the manifest that was verified when it was downloaded.
 	if unreachable and version != "":
-		var kept := GSCloudManifestCache.load_cached(c, id, effective_version)
+		var kept: GSResult = await GSCloudManifestCache.load_cached(c, id, effective_version)
 		if kept.ok:
 			GSLog.warn("cloud", "starting from the kept manifest, the content network was not reachable", {"content": id, "version": version})
 			c.manifest_from_cache.emit(kept.value, summary)
@@ -170,7 +170,7 @@ static func fetch(c: Node, manifest_url: String) -> GSResult:
 			"manifest_sha256 pins the signed bytes as served; this is another document"
 		)
 
-	var parsed := GSCloudManifest.from_json_bytes(bytes)
+	var parsed: GSResult = await GSCloudManifest.from_json_bytes_off_thread(bytes)
 	if not parsed.ok:
 		return parsed
 
@@ -236,5 +236,5 @@ static func _kept_for(c: Node, id: String, version: String, candidates: PackedSt
 	for candidate in candidates:
 		if c.is_local_manifest_url(candidate) or c._pinned.has(candidate) or not candidate.contains("://"):
 			return null
-	var kept := GSCloudManifestCache.load_cached(c, id, version)
+	var kept: GSResult = await GSCloudManifestCache.load_cached(c, id, version)
 	return kept if kept.ok else null

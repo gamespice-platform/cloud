@@ -96,6 +96,20 @@ var raw_bytes: PackedByteArray = PackedByteArray()
 var envelope_bytes: PackedByteArray = PackedByteArray()
 
 
+## [method from_json_bytes] on a worker thread, awaiting frames until it is done: a pack of thousands of files takes about a
+## second to parse, and on the main thread the window froze for it. Inline with no [SceneTree] to wait on.
+static func from_json_bytes_off_thread(bytes: PackedByteArray) -> GSResult:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return from_json_bytes(bytes)
+	var out: Array[GSResult] = [null]
+	var task := WorkerThreadPool.add_task(func() -> void: out[0] = from_json_bytes(bytes), false, "gs-cloud manifest parse")
+	while not WorkerThreadPool.is_task_completed(task):
+		await tree.process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
+	return out[0]
+
+
 ## Parses a published manifest, signed or not; the only entry point, so no caller verifies against the envelope.
 ## [member raw_bytes] is set to the [b]payload[/b] bytes, exactly what was signed.
 static func from_json_bytes(bytes: PackedByteArray) -> GSResult:

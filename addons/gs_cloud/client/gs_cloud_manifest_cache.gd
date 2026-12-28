@@ -53,7 +53,7 @@ static func load_cached(c: Node, content_id: String, version: String) -> GSResul
 	var read := GSPaths.read_bytes(path)
 	if not read.ok:
 		return read.wrap("Could not read the kept manifest.")
-	var parsed := GSCloudManifest.from_json_bytes(read.value)
+	var parsed: GSResult = await GSCloudManifest.from_json_bytes_off_thread(read.value)
 	if not parsed.ok:
 		return parsed.wrap("The kept manifest of %s@%s is damaged." % [content_id, version])
 	var manifest: GSCloudManifest = parsed.value
