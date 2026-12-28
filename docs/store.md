@@ -27,6 +27,18 @@ A partial's bytes are verified by nothing until the whole object commits; see [s
 
 **On web, built packs are not in the cache either (API 46).** Godot's web `user://` is loaded whole: at each page load `FS.syncfs` reads every file of the IndexedDB store into the tab's memory, and every game on the origin shares that store. `GSCloudMounter` used to persist a `.pck` per mounted set under `<cache_dir>/packs/`, a second copy of every object, never evicted, so each start of any game loaded every game's objects twice. The release smoke's 14th game (Playlot) loaded for 228 s at 2.6 GiB of storage and the tab crashed. Now `GSCloudConfig.packs_dir()` is `web_packs_dir` (`/tmp/gs_cloud_packs`, in memory) on web, and a pack is rebuilt from the objects at each mount. An empty marker per pack under `built_dir()` stands in for the persisted pack, so the rebuild skips `verify_before_mount` the way a cached pack did. `open()` removes the old persisted `packs/`. The objects themselves are still loaded whole at each start; keeping them out of the mirror needs a page-side store in GameSpice Core's `gs_web.js`.
 
+## One copy: the built pack
+
+A mount copies its objects into one `.pck` ([mounting](mounting.md)). Keeping both stored each map twice: 1.95 GiB for 707.7 MiB of map art. Since API 57, on desktop, mobile and servers (`GSCloudConfig.packs_persisted()`), the pack becomes the only copy (`gs_cloud_store_packed.gd`):
+
+1. After a mount, and at `open()` for packs an older build left, a worker thread reads the pack's directory and hashes every file in it. Only packs an inventory record owns count.
+2. `<pack>.pck.objects` records hash, offset and size of each. It counts only while the pack has the size written there.
+3. Object files whose hash is in it are deleted. A stop in between loses nothing; the next `open()` finishes it.
+
+`has()`, `read()`, `size_of()` and the index treat a packed object as held. **Open one with `file_for(sha)`, never `path_for(sha)`**: it writes the object out of the pack (hash checked) when there is no file. Deleting or evicting an object removes its pack too, after writing out what other content still needs. A pack that is some object's only copy is never pruned as a spare, and `verify_all()` re-hashes it.
+
+A hosted solo game is two processes on one cache: a builder holds `<pack>.<pid>.part`, a deleter holds `packs/deleting`, and each marks before it looks, so no source vanishes during a build. Two processes that mount different file sets of the same content still make two packs.
+
 ## Platform notes
 
 | | |

@@ -36,7 +36,7 @@ static func is_that_addon(cloud: GSCloudClient, dir: String, manifest: GSCloudMa
 
 	var cfg := ConfigFile.new()
 
-	if cfg_sha == "" or cfg.load(cloud.store.path_for(cfg_sha)) != OK:
+	if cfg_sha == "" or cfg.load(cloud.store.file_for(cfg_sha)) != OK:
 		return GSResult.fail(GSError.CODE_INVALID, "%s has no readable plugin.cfg." % manifest.key())
 
 	var script := str(cfg.get_value("plugin", "script", "")).get_file()

@@ -18,7 +18,7 @@ static func run(store: RefCounted, scheduler: GSScheduler) -> GSResult:
 		var path: String = store.path_for(h)
 		if not FileAccess.file_exists(path):
 			# Held by gs_objects: checked against its hash each time a download of it is answered from there.
-			if not store.is_held(h):
+			if not store.is_held(h) and not store._packed.holds(h):
 				store._forget(h)
 				dropped += 1
 			continue
@@ -44,6 +44,7 @@ static func run(store: RefCounted, scheduler: GSScheduler) -> GSResult:
 			store._forget(h)
 			dropped += 1
 
+	dropped += await store._packed.verify(store)
 	store.flush_index()
 
 	GSLog.info(

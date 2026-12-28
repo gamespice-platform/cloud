@@ -16,6 +16,7 @@ const _Eviction := preload("gs_cloud_store_eviction.gd")
 const _Sweep := preload("gs_cloud_store_sweep.gd")
 const _Packs := preload("gs_cloud_store_packs.gd")
 const _Verify := preload("gs_cloud_store_verify.gd")
+const _Packed := preload("gs_cloud_store_packed.gd")
 const _Deferred := preload("gs_cloud_store_deferred.gd")
 
 ## Index schema version.
@@ -43,6 +44,9 @@ var held_fn: Callable = Callable()
 var drop_fn: Callable = Callable()
 var clear_fn: Callable = Callable()
 
+## The objects kept only inside a built pack (see gs_cloud_store_packed.gd).
+var _packed: _Packed
+
 ## What packs the cache holds, for [method inventory].
 var packs: GSCloudPackBook
 
@@ -59,6 +63,7 @@ var embedded: int = -1
 
 func _init(p_config: GSCloudConfig) -> void:
 	config = p_config
+	_packed = _Packed.new(config)
 	packs = GSCloudPackBook.new(config.cache_dir.path_join("inventory.json"))
 	packs.max_pinned_games = config.max_pinned_games
 
@@ -77,6 +82,7 @@ func open() -> GSResult:
 
 	var on_disk: Dictionary[String, int] = {}
 	var emptied: int = await _Sweep.scan_off_thread(config.objects_dir(), on_disk)
+	_packed.add_to(on_disk)
 	_load_index(on_disk, emptied)
 	packs.load_file()
 	_Deferred.run(self)
@@ -84,6 +90,7 @@ func open() -> GSResult:
 		_Sweep.sweep(self)
 	await _resolve_limit()
 	_Packs.prune(self)
+	_packed.reclaim(self, true) # not awaited: an older install gets its second copy back while the game starts
 	if packs.any_pinned():
 		_request_persist()
 
@@ -148,10 +155,18 @@ func close() -> void:
 	flush_index()
 
 
-## Absolute path of an object, whether or not it exists.
+## Absolute path of an object, whether or not it exists. [method file_for] is the one that opens.
 func path_for(sha256: String) -> String:
 	var h := sha256.to_lower()
 	return config.objects_dir().path_join("%s/%s" % [h.substr(0, 2), h])
+
+
+## [method path_for] with the file in place: an object kept only inside a built pack is written out first.
+func file_for(sha256: String) -> String:  # hot-script: menu object lookup while content mounts
+	var path := path_for(sha256)
+	if not FileAccess.file_exists(path):
+		_packed.extract(sha256.to_lower(), path)
+	return path
 
 
 ## Whether an object lives in the page's gs_objects store (not in the heap, so no file under user://) and a download of its
@@ -162,8 +177,9 @@ func is_held(sha256: String) -> bool:
 	return GSWeb.object_held(sha256)
 
 
-## Removes the file of [param sha256] and its copy in gs_objects; true when no copy is left.
-func remove_object(sha256: String) -> bool:
+## Removes the file of [param sha256] and its copy in gs_objects; false when that failed. With [param keep] (a set of hashes)
+## also the built packs holding it: the ones in [param keep] are written out first, the others only they held are forgotten.
+func remove_object(sha256: String, keep: Variant = null) -> bool:
 	var path := path_for(sha256)
 	var err := DirAccess.remove_absolute(path)
 	if err != OK and FileAccess.file_exists(path):
@@ -172,7 +188,7 @@ func remove_object(sha256: String) -> bool:
 		drop_fn.call(sha256)  # perf-lint: allow dynamic_call
 	else:
 		GSWeb.drop_object(sha256)
-	return true
+	return not (keep is Dictionary) or _packed.remove(self, sha256, keep)
 
 
 ## Whether an object is present and complete; also refreshes its last-used stamp.
@@ -180,7 +196,7 @@ func remove_object(sha256: String) -> bool:
 ## An object held by gs_objects has no file and reports false, yet keeps its index entry: it loads without a download.
 func has(sha256: String) -> bool:
 	var path := path_for(sha256)
-	if not FileAccess.file_exists(path):
+	if not FileAccess.file_exists(path) and not _packed.holds(sha256.to_lower()):
 		# An index entry with no file means the browser evicted our storage or a
 		# user cleared it; drop the entry so it is re-downloaded rather than
 		# reported present forever.
@@ -211,7 +227,7 @@ func read(sha256: String) -> GSResult:
 		return GSResult.fail(
 			GSError.CODE_IO, "Object is not cached.", sha256.substr(0, 16)
 		)
-	return GSPaths.read_bytes(path_for(sha256))
+	return GSPaths.read_bytes(path_for(sha256)) if FileAccess.file_exists(path_for(sha256)) else _packed.read(sha256.to_lower())
 
 
 ## Path of the in-progress download for an object.
@@ -470,11 +486,11 @@ func clear_all() -> GSResult:
 	else:
 		GSWeb.clear_objects()
 	GSPaths.remove_tree(config.partials_dir())
-	# And the packs: [GSCloudMounter] keeps a `.pck` per mounted set under [method GSCloudConfig.packs_dir], a second
-	# copy of everything played; they are rebuilt from the objects on the next mount.
+	# And the packs: [GSCloudMounter] keeps a `.pck` per mounted set under [method GSCloudConfig.packs_dir].
 	GSPaths.remove_tree(config.packs_dir())
 	GSPaths.remove_tree(config.persisted_packs_dir())
 	GSPaths.remove_tree(config.built_dir())
+	_packed.clear()
 
 	_index.clear()
 	_total_bytes = 0
@@ -497,29 +513,7 @@ func clear_all() -> GSResult:
 ## older than [param max_age_sec] or when its object is already stored (a transfer that fell back to
 ## another source), since keeping it would hold the largest files twice under disk pressure.
 func sweep_partials(max_age_sec: float = 86400.0) -> int:
-	var now := int(Time.get_unix_time_from_system())
-	var removed := 0
-
-	for name in GSPaths.list_files_recursive(config.partials_dir()):
-		var path := config.partials_dir().path_join(name)
-		var hash_of := String(name).get_file().get_basename()
-		if hash_of.length() == 64 and FileAccess.file_exists(path_for(hash_of)):
-			DirAccess.remove_absolute(path)
-			removed += 1
-			continue
-
-		var modified := FileAccess.get_modified_time(path)
-		if modified > 0 and (now - modified) < int(max_age_sec):
-			continue
-		DirAccess.remove_absolute(path)
-		removed += 1
-
-	if removed > 0:
-		if config.partials_persisted():
-			GSWeb.sync_filesystem()
-		GSLog.debug(CHANNEL, "swept stale partials", {"count": removed})
-
-	return removed
+	return _Sweep.sweep_partials(self, max_age_sec)
 
 
 ## Re-hashes every cached object and drops any that no longer match.
@@ -763,6 +757,11 @@ func delete(id: String, version: String = "", force: bool = false) -> GSResult:
 	if done.ok:
 		_Packs.prune(self)
 	return done
+
+
+## Deletes the object files a built pack of installed content already holds, off the main thread; returns the bytes freed. [GSCloudMounter] calls it after a mount.
+func reclaim_packed() -> int:  # hot-script: menu cache upkeep after a mount
+	return await _packed.reclaim(self)
 
 
 ## Removes the built packs no installed content owns, then the least recently written until they fit [member GSCloudConfig.cache_bytes] (0 is unlimited). Runs at open and after [method delete]. Returns `{orphans, evicted, freed, kept}`.

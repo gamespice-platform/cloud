@@ -136,7 +136,7 @@ func _fetch_and_pack(manifests: Dictionary, select: PackedStringArray, pending: 
 			return GSResult.fail(GSError.CODE_STATE, "An addon file is not downloaded.", f.path)
 
 		var target := _Overlay.target(manifest, dir, str(item[2]), f.path)
-		var source := _Overlay.unrelocate(manifest, dir, str(item[2]), f.path, cloud.store.path_for(f.sha256), scratch.path_join("t%d" % index))
+		var source := _Overlay.unrelocate(manifest, dir, str(item[2]), f.path, cloud.store.file_for(f.sha256), scratch.path_join("t%d" % index))
 		err = _Overlay.add(packer, target, source, scratch.path_join("r%d.remap" % index))
 
 		if err != OK:
@@ -183,7 +183,7 @@ func _mount(pack_path: String, parts: PackedStringArray, pending: Array, bytes: 
 			var ext := f.path.get_extension().to_lower()
 
 			if ext == "uid" or ext == "import":
-				_Overlay.note_uid(uids, ext, _set.cloud.store.path_for(f.sha256), _Overlay.target(item[1], str(item[0]), str(item[2]), f.path))
+				_Overlay.note_uid(uids, ext, _set.cloud.store.file_for(f.sha256), _Overlay.target(item[1], str(item[0]), str(item[2]), f.path))
 
 		for pair: Array in uids:
 			if tree != null and Time.get_ticks_msec() - slice >= _set.late_slice_msec:

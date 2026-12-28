@@ -33,16 +33,26 @@ static func evict(store: RefCounted, target: int, protect: PackedStringArray = P
 	stale.sort_custom(by_use)
 	var candidates := fresh + stale
 
-	var freed := 0
+	var keep := _staying(store, pinned, protect)
+	var start: int = store._total_bytes
 	for h in candidates:
-		if freed >= target:
+		if start - int(store._total_bytes) >= target:
 			break
-		var size := int(index[h]["size"])
-		if not store.remove_object(h):
+		if index.has(h) and not store.remove_object(h, keep): # one may have gone with the pack of an earlier one
 			GSLog.warn(store.CHANNEL, "could not evict object", {"hash": h.substr(0, 12)})
 			continue
 		store._forget(h)
-		freed += size
 	GSWeb.sync_filesystem()
 	store.flush_index()
-	return {"freed": freed, "candidates": candidates}
+	return {"freed": start - int(store._total_bytes), "candidates": candidates}
+
+
+## What a built pack must hand back before it goes: every hash not up for eviction.
+static func _staying(store: RefCounted, pinned: Dictionary, protect: PackedStringArray) -> Dictionary:  # hot-script: menu cache eviction before a download # perf-lint: allow untyped_array sets of hashes
+	var keep := pinned.duplicate()  # perf-lint: allow alloc once per eviction
+	for h in protect:
+		keep[h] = true
+	for h: String in store._index:
+		if held_now(store, h):
+			keep[h] = true
+	return keep

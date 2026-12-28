@@ -120,5 +120,8 @@ extends RefCounted
 # 55: item settings are kept per account on a shared device, a join never brings along a mounted code pack, and a guest join's
 #     server list is undone for a pack the account subscribes to (GSCloudServerItems.widen_subscribed). Needs GameSpice Core API 74.
 # 56: GSCloudClient.cancel(key) stops one pack's download (`id@version`) instead of all, and progress_changed carries `key`. Additive.
-const LEVEL := 56
+# 57: content is stored once: a built pack becomes the only copy of its objects (`<pack>.pck.objects` lists them) and their files are
+#     deleted after the pack reads back with the same hashes, at open for an older install and after a mount.
+#     GSCloudStore.file_for (an object as a file, written out when only a pack holds it), reclaim_packed. Use file_for, not path_for, to open one. Additive.
+const LEVEL := 57
 const OLDEST := 1

@@ -97,6 +97,8 @@ static func scan_objects(dir: String, on_disk: Dictionary[String, int], progress
 		var path := dir.path_join(rel)
 		# A stat, not an open: a virus scanner reads every file a program opens.
 		var size := FileAccess.get_size(path)
+		if size < 0:
+			continue # gone since the listing: another process's built pack holds it now
 		if size == 0 and name != EMPTY_SHA256:
 			DirAccess.remove_absolute(path)
 			emptied += 1
@@ -114,3 +116,31 @@ static func drop_web_leftovers(config: GSCloudConfig) -> void:
 		GSPaths.remove_tree(config.persisted_packs_dir())
 		GSWeb.sync_filesystem()
 		GSLog.info(CHANNEL, "removed the packs an older build persisted")
+
+
+## [method GSCloudStore.sweep_partials].
+static func sweep_partials(store: RefCounted, max_age_sec: float) -> int:  # hot-script: menu partial sweep at open
+	var config: GSCloudConfig = store.config
+	var now := int(Time.get_unix_time_from_system())
+	var removed := 0
+
+	for name in GSPaths.list_files_recursive(config.partials_dir()):
+		var path := config.partials_dir().path_join(name)
+		var hash_of := String(name).get_file().get_basename()
+		if hash_of.length() == 64 and (FileAccess.file_exists(store.path_for(hash_of)) or store._packed.holds(hash_of)):
+			DirAccess.remove_absolute(path)
+			removed += 1
+			continue
+
+		var modified := FileAccess.get_modified_time(path)
+		if modified > 0 and (now - modified) < int(max_age_sec):
+			continue
+		DirAccess.remove_absolute(path)
+		removed += 1
+
+	if removed > 0:
+		if config.partials_persisted():
+			GSWeb.sync_filesystem()
+		GSLog.debug(CHANNEL, "swept stale partials", {"count": removed})  # perf-lint: allow alloc once per sweep
+
+	return removed

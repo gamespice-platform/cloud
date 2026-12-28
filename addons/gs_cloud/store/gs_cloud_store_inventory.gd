@@ -85,12 +85,12 @@ static func delete(s: RefCounted, id: String, version: String = "", force: bool 
 		for h in (s.packs.records[k]["hashes"] as Array):
 			if shared.has(h) or not s._index.has(h):
 				continue
-			var size := int(s._index[h]["size"])
-			if not s.remove_object(h):
+			var before: int = s._total_bytes
+			if not s.remove_object(h, shared):
 				GSLog.warn(CHANNEL, "could not delete object", {"hash": str(h).substr(0, 12)})
 				continue
 			s._forget(h)
-			freed += size
+			freed += before - int(s._total_bytes)
 		s.release_refs(k)
 		s.packs.records.erase(k)
 	s.packs.dirty = true

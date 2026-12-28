@@ -225,8 +225,14 @@ func _objects(cdn: Node) -> int:
 	return n
 
 
+## Built packs outside the cache, as on web, the only platform with gs_objects: elsewhere the pack is the stored copy.
+class WebConfig extends GSCloudConfig:
+	func packs_dir() -> String:
+		return cache_dir + "_memory"
+
+
 func _client(cache: String, cdn: Node, limit := 0) -> GSCloudClient:
-	var config := GSCloudConfig.new()
+	var config := WebConfig.new()
 	config.cache_dir = cache
 	if limit > 0:
 		config.cache_bytes = limit

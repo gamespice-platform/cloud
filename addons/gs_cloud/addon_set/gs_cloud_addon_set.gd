@@ -597,7 +597,7 @@ func _assemble(manifests: Dictionary, fingerprint: String) -> GSResult:
 				return GSResult.fail(GSError.CODE_STATE, "An addon file is not downloaded.", f.path)
 
 			var target := _Overlay.target(manifest, dir, at, f.path)
-			var source := cloud.store.path_for(f.sha256)
+			var source := cloud.store.file_for(f.sha256)
 
 			if not reuse:
 				source = _Overlay.unrelocate(manifest, dir, at, f.path, source, scratch.path_join("t%d" % remap_index))

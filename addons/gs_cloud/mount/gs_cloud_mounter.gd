@@ -53,6 +53,8 @@ func mount(
 	_busy = true
 	var result := await _mount_locked(manifest, store, scheduler, options)
 	_busy = false
+	if result.ok:
+		store.reclaim_packed() # not awaited: the pack now holds what its object files do
 	return result
 
 
@@ -346,7 +348,7 @@ func _build_pack(
 		return GSResult.success(pack_path)
 	if FileAccess.file_exists(pack_path):
 		GSLog.warn(CHANNEL, "cached pack is incomplete; rebuilding", {"pack": pack_path.get_file()})
-		DirAccess.remove_absolute(pack_path)
+		store._packed.drop_pack(store, pack_path, {})
 
 	var parent := GSPaths.ensure_parent_dir(pack_path)
 	if not parent.ok:
@@ -354,9 +356,18 @@ func _build_pack(
 
 	# Written aside and renamed when complete: a pack cut short has no file table, and the
 	# engine reads its header as a count of about a billion entries and never returns.
-	var part_path := pack_path + ".part"
+	# The process id keeps a hosted game's two processes from writing the same part.
+	var part_path := "%s.%d.part" % [pack_path, OS.get_process_id()]
 	var prefix := manifest.mount_prefix()
 	var entries: Array[PackedStringArray] = []
+	if config.packs_persisted():
+		GSPaths.write_bytes(part_path, PackedByteArray())
+		await store._packed.wait_for_deletes()
+	var sources: Dictionary[String, String] = {}
+	for f in files:
+		if store.has(f.sha256):
+			sources[f.sha256.to_lower()] = store.path_for(f.sha256)
+	await store._packed.extract_missing(sources)
 	for f in files:
 		# Optional and absent ones are skipped rather than failed: required files
 		# were checked before we got here.
@@ -366,9 +377,13 @@ func _build_pack(
 	var written: Array[Variant] = await _off_main(_write_pack.bind(part_path, entries))
 	var err: int = written[0]
 	if err != OK:
+		DirAccess.remove_absolute(part_path)
 		return GSResult.failure(
 			GSError.from_engine(err, "%s pack '%s' %s" % [written[1], pack_path, written[2]])
 		)
+	if pack_intact(pack_path): # the other process finished the same pack first
+		DirAccess.remove_absolute(part_path)
+		return GSResult.success(pack_path)
 	err = DirAccess.rename_absolute(part_path, pack_path)
 	if err != OK:
 		return GSResult.failure(
@@ -485,6 +500,10 @@ func _verify_objects(
 		if not store.has(f.sha256):
 			continue
 
+		# One kept only inside a pack is checked against its hash when [method _build_pack] writes it out.
+		if not FileAccess.file_exists(store.path_for(f.sha256)):
+			continue
+
 		jobs.append(GSHashJob.new(store.path_for(f.sha256), f.sha256))
 		job_files.append(f)
 
@@ -493,7 +512,8 @@ func _verify_objects(
 	# (678 objects held for minutes on the threaded web build).
 	var results := await scheduler.run_all(jobs)
 	for i in results.size():
-		if not results[i].ok:
+		var path := store.path_for(job_files[i].sha256)
+		if not results[i].ok and (FileAccess.file_exists(path) or not store.has(job_files[i].sha256)):
 			return results[i].wrap(
 				"Cached content for '%s' failed verification." % job_files[i].path
 			)
