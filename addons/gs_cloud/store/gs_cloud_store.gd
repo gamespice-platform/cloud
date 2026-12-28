@@ -196,7 +196,7 @@ func remove_object(sha256: String, keep: Variant = null) -> bool:
 ## An object held by gs_objects has no file and reports false, yet keeps its index entry: it loads without a download.
 func has(sha256: String) -> bool:
 	var path := path_for(sha256)
-	if not FileAccess.file_exists(path) and not _packed.holds(sha256.to_lower()):
+	if not FileAccess.file_exists(path) and not _packed.holds(sha256.to_lower(), _index.has(sha256)):
 		# An index entry with no file means the browser evicted our storage or a
 		# user cleared it; drop the entry so it is re-downloaded rather than
 		# reported present forever.

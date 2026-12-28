@@ -106,12 +106,14 @@ func _find(sha: String, except: String = "") -> String:  # hot-script: menu cont
 	return ""
 
 
-func holds(sha: String) -> bool:  # hot-script: menu content cache lookup while a download, mount or delete runs
+## With [param known] (the index lists the object, so its file just went) the sidecars are read again at once: the other process of a
+## hosted game may have packed it this very second, and a "no" would download it a second time.
+func holds(sha: String, known: bool = false) -> bool:  # hot-script: menu content cache lookup while a download, mount or delete runs
 	if not config.packs_persisted():
 		return false
 	if _find(sha) != "":
 		return true
-	refresh()
+	refresh(known)
 	return _find(sha) != ""
 
 

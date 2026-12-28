@@ -10,7 +10,7 @@ extends Control
 
 const WORK := "user://gs_cloud_packed_store"
 const OBJ := 5000
-const CHECKS := 41
+const CHECKS := 42
 
 var _failures := 0
 var _checks := 0
@@ -123,6 +123,9 @@ func _other_process() -> void:
 	DirAccess.remove_absolute(part)
 	await store.reclaim_packed()
 	_check("the files go once it is done", _files(store) == 0)
+	follower._packed._books.clear()
+	follower._packed._refreshed_ms = Time.get_ticks_msec() # as if it had looked just before they went
+	_check("a store that looked just before still finds them", follower.has(_sha(21)) and follower.object_count() == 2)
 	_check("a store opened before that finds them in the pack", follower.has(_sha(21)) and follower.read(_sha(22)).ok)
 	follower.close()
 	store.close()
