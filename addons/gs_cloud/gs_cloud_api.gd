@@ -119,5 +119,6 @@ extends RefCounted
 #     Per-server items: GSCloudServerItems, GSCloudWorkshop.sync_server() (a join mounts data-only items online). Additive.
 # 55: item settings are kept per account on a shared device, a join never brings along a mounted code pack, and a guest join's
 #     server list is undone for a pack the account subscribes to (GSCloudServerItems.widen_subscribed). Needs GameSpice Core API 74.
-const LEVEL := 55
+# 56: GSCloudClient.cancel(key) stops one pack's download (`id@version`) instead of all, and progress_changed carries `key`. Additive.
+const LEVEL := 56
 const OLDEST := 1

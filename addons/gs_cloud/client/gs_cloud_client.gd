@@ -1009,9 +1009,9 @@ func release(content_key: String) -> GSResult:
 	return res
 
 
-func cancel() -> void:
+func cancel(key: String = "") -> void:
 	if pool != null:
-		pool.cancel_all()
+		pool.cancel_all(key)
 
 
 ## Fetches and verifies the site's signed mirror list ([param url] or [member GSCloudConfig.mirrors_url])
@@ -1179,7 +1179,7 @@ func _on_progress(p: Dictionary, from: GSCloudDownloader) -> void:
 	var key := pool.key_of(from) if pool != null else ""
 	if job != null and key != "":
 		job.set_pack_done(key, int(p.get("done_bytes", 0)), int(p.get("done_files", 0)))
-	progress_changed.emit(p)
+	progress_changed.emit(p if key == "" else p.merged({"key": key}))
 
 
 static func phase_name(p: Phase) -> String:

@@ -39,9 +39,9 @@ func any_running() -> bool:
 	return false
 
 
-func cancel_all() -> void:
+func cancel_all(key: String = "") -> void:
 	for d in _slots:
-		if d.is_running():
+		if d.is_running() and (key.is_empty() or key_of(d) == key):
 			d.cancel()
 
 
