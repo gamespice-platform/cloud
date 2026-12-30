@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Addons as packs: a newer addon without a new build
 
 **An addon release should not need a new client build.** Every addon tag is published by the site as a signed pack (`gamespice-platform/ui@0.1.5`, the addon's directory at the pack root). A server announces the addon versions it runs (gs-server's `addon_set`, in the signon challenge); a client whose build is older fetches those packs, assembles ONE overlay pack that lays them over its own `res://addons/<dir>/`, writes a plan, and restarts: a page reload in a browser, a relaunch on desktop. `addon_set/gs_cloud_addon_set.gd` decides and builds; `boot/gs_cloud_boot.gd` mounts.

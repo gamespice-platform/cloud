@@ -122,6 +122,25 @@ Every game in the collection vendors it:
 
 The whole collection is at [zeesgames.com](https://zeesgames.com).
 
+## Documentation
+
+- [`docs/addon-packs.md`](docs/addon-packs.md): Newer addons over a build: the engine facts, the safeguards, the browser, the test.
+- [`docs/auto-update.md`](docs/auto-update.md): GSCloudAutoUpdate: a dedicated server restarting itself onto newer packs; the exit-code contract, when-empty, the warning countdown, the config...
+- [`docs/cdn-publish.md`](docs/cdn-publish.md): Publishing through the site with a creator token: claim, manifest, presigned PUTs, finalize, the licence gate, content.lock.json, stores as packs.
+- [`docs/client.md`](docs/client.md): The registry name and who finds it, acquire and ensure, local manifests.
+- [`docs/collections.md`](docs/collections.md): Downloading a whole map set: bundle vs collection manifest vs as is, and the overall job progress.
+- [`docs/content-storage.md`](docs/content-storage.md): Design: download policies (lazy, on join, background), keep after restart, per-game and per-server quotas with LRU, account sync, the GameSpice...
+- [`docs/content-sync.md`](docs/content-sync.md): How the player's download settings reach the TMC account and back, and the screen that edits them.
+- [`docs/history.md`](docs/history.md): The bugs, and how each looked.
+- [`docs/mounting.md`](docs/mounting.md): Why a path is never reused, what unloading can and cannot do, the addon-API check, UIDs at mount, the prefix check.
+- [`docs/publishing.md`](docs/publishing.md): The CLI, imported assets, path rewriting, binary imports, GSCloudRegistry.
+- [`docs/source-lock.md`](docs/source-lock.md): Byte-identical source packs: publish_pack.sh --source-lock, lock_verify.sh --tree/--fetch, lock_cover.py.
+- [`docs/sources.md`](docs/sources.md): The three sources, why a source is skipped, the in-band bounds, resume, the downloader.
+- [`docs/store.md`](docs/store.md): Content addressing, the index against the directory, partials, platform notes.
+- [`docs/testing.md`](docs/testing.md): The seven demos and the fan-out trap.
+- [`docs/trust.md`](docs/trust.md): The manifest as the trust boundary, path components, the envelope, the key floor, scoped keys.
+- [`docs/workshop.md`](docs/workshop.md): The Workshop contract: provides, GSContentIndex, session tags, the sync client, solo launch, online isolation, script packs.
+
 ## Status
 
 GameSpice is still a big work in progress and in active development. A lot of it works, but it is not ready yet.

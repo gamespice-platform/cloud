@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Server auto-update
 
 `GSCloudAutoUpdate` (`addons/gs_cloud/server/`) keeps a dedicated server on the newest published version of the packs it runs. It is on by default. Clients are never touched, and in a browser (`GSPlatform.is_web()`, or any build that cannot listen) it does nothing.

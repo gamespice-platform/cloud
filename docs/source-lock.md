@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 Source lock: pin the tracked bytes, not the published output.
 
 A normal pack lock (content.lock.json) pins the transformed store output: imported form, rewritten res:// paths, no import sources, no .import/.md files. Those bytes differ from the files tracked in git, so a lock alone cannot replace a tracked binary (`git rm --cached` would delete the only copy). A source lock fixes that.

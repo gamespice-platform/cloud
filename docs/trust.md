@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Trust: manifests, signatures and keys
 
 ## The manifest is the entire trust boundary

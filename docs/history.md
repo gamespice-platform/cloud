@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # History
 
 Bugs worth recognising if they come back. Almost none produced an error. The rule each left is in the topic docs.

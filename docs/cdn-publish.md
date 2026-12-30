@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Publishing through the site to the CDN
 
 How a developer with a creator token publishes a pack of any size, and how a fresh clone gets that content back by lock file. The site holds the only bucket credentials; the CLI never sees one.

@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Sources and the downloader
 
 Sources are tried in priority order, with per-source circuit breaking (`failure_threshold`, `cooldown_sec`, half-open retry).

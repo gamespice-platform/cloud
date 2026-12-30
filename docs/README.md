@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 # GameSpice Cloud docs
 
 The reasoning behind content delivery, one subject per file. [CLAUDE.md](../CLAUDE.md) has the short rules; these say why.

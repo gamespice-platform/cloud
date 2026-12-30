@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Content storage: download settings, quotas and the user dashboard
 
 Status: **design, not built** (2026-11-28). Owner request: lazy loading stays the default; add "download everything in the background", "keep downloads after restart" (on by default), and a quota per game or server (MB/GB/TB) that evicts the oldest content first. Settings have global defaults plus per-game and per-server overrides, work in the web client and native, and are kept per account on TMC (the back end) and edited on GameSpice (the front end), in a new user dashboard.

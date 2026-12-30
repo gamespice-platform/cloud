@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Downloading a whole map set: bundle, collection, or as is
 
 Solo (offline) play wants every map on the disk; an online client wants only the current map and its materials. About forty separate packs is slow for solo (a manifest fetch, a signature check and a mount each) and was noisy in the shell, which now shows one overall bar ([client](client.md), `GSCloudJobProgress`, API 18, parallel since API 19).

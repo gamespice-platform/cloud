@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # The Workshop: subscribed packs in solo play
 
 A player subscribes to a pack on the site (a map pack, a weapon pack, props, NPCs, a pack of tools), for every game or for chosen games, and the next solo launch of a game on any device downloads it, mounts it and shows it in that game's menus. An online session sees only the items that run no code and are on for that server. This file is the contract every piece is built against: the `provides` block a pack publishes, the runtime index that carries a mounted pack's entries to the game, the sync client, the solo launch flow and the isolation rules. The site's half (scope, compatibility, the wire format) is website-city's `docs/workshop.md`; the two files describe one interface and change together.

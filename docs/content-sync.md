@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Content settings sync and the storage panel
 
 How the player's download settings reach the TMC account and back, and the screen that edits them. The settings model is in [content-storage.md](content-storage.md); this is the client side.
