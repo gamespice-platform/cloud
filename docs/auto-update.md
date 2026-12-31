@@ -44,7 +44,7 @@ Turning `enabled` off drops a pending update.
 
 `GSCloudAutoUpdateConfig`, layered like every `GSConfig`: exported defaults < `autoupdate.yml` < environment < command line, and the cvars for a running server.
 
-The file follows the family's addon layout (`GSAddonConfig.file_layers("gs-cloud", "autoupdate.yml")`): `cfg/addons/gs_cloud/autoupdate.yml`, the game's `cfg/game/<game>/gs_cloud/`, then the operator's `cfg/server/addons/gs_cloud/autoupdate.yml`, which is where a box sets its own. Environment is `GS_CLOUD_AUTOUPDATE_<KEY>`, command line `--autoupdate-<key>=value`.
+The file follows the family's addon layout (`GSAddonConfig.file_layers("gs-cloud", "autoupdate.yml")`): `cfg/addon/gs_cloud/autoupdate.yml`, the game's `cfg/game/<game>/gs_cloud/`, then the operator's `cfg/server/addon/gs_cloud/autoupdate.yml`, which is where a box sets its own. Environment is `GS_CLOUD_AUTOUPDATE_<KEY>`, command line `--autoupdate-<key>=value`.
 
 | Key | Default | Cvar | Meaning |
 | --- | --- | --- | --- |
