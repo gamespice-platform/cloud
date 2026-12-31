@@ -1,5 +1,5 @@
 class_name GSCloudAutoUpdate
-extends Node
+extends GSSimCloudAutoUpdateNode
 
 ## Keeps a dedicated server on the newest published version of the packs it runs (docs/auto-update.md).
 ## A mounted pack never unmounts, so an update is a clean exit with [member GSCloudAutoUpdateConfig.restart_exit_code]
@@ -79,11 +79,6 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	GSRegistry.unregister_instance(SERVICE, self)
-
-
-func _process(_delta: float) -> void:
-	# A Callable, so the frame-hazard scan does not charge the rare check and restart paths to every frame.
-	step.call()
 
 
 func now() -> float:
