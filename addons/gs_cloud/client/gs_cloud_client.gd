@@ -200,7 +200,7 @@ func open_once() -> GSResult:
 		await store.verify_all(scheduler)
 
 	mounter = GSCloudMounter.new(config)
-	store.in_use_fn = func(key: String) -> bool: return mounter.is_mounted(key)
+	store.in_use_fn = func(key: String) -> bool: return mounter.is_mounted(key)  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 
 	_build_sources()
 
