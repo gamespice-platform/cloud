@@ -85,51 +85,7 @@ func now() -> float:
 	return float(now_fn.call()) if now_fn.is_valid() else Time.get_ticks_msec() / 1000.0
 
 
-## One pass of the state machine; [method _process] calls it every frame.
-func step() -> void:
-	if state == State.RESTARTING or state == State.OFF:
-		return
-	var t := now()
-	if not config.enabled:
-		if state != State.IDLE:
-			GSLog.info(CHANNEL, "auto-update turned off; the pending update is dropped", _update_fields())
-			_reset()
-		_next_check = -1.0
-		return
-	if _next_check < 0.0:
-		_next_check = t + config.check_interval
-	if state == State.IDLE:
-		if not _checking and t >= _next_check:
-			_next_check = t + config.check_interval
-			check_now()
-		return
-
-	if _players() <= 0:
-		request_restart("the server is empty")
-		return
-	if state == State.WAITING:
-		var forced := config.max_wait > 0 and t - _found_at >= config.max_wait
-		if config.when_empty and not forced:
-			if not _told_waiting:
-				_told_waiting = true
-				GSLog.info(CHANNEL, "update waits for the server to empty", _update_fields().merged({
-					"players": _players(), "max_wait": config.max_wait,
-				}))
-			return
-		_start_countdown(t)
-		return
-	if state == State.COUNTDOWN:
-		var left := _countdown_end - t
-		if left <= 0.0:
-			request_restart("the warning countdown ended")
-			return
-		var due := -1
-		for s in config.steps():
-			if float(s) >= left and not _sent_steps.has(s):
-				_sent_steps[s] = true
-				due = s
-		if due > 0:
-			_warn(due)
+# `step`, one pass of the state machine, is native (GSSimCloudAutoUpdateNode): a script that declares `step` runs instead.
 
 
 ## Asks every watched pack's origin for its newest version now. Value: the updates found.
@@ -248,18 +204,7 @@ func request_restart(reason: String) -> void:
 		get_tree().quit(code)
 
 
-func _start_countdown(t: float) -> void:
-	if config.warn_seconds <= 0:
-		request_restart("an update with players present and no warning configured")
-		return
-	state = State.COUNTDOWN
-	_countdown_end = t + config.warn_seconds
-	for s in config.steps():
-		if s >= config.warn_seconds:
-			_sent_steps[s] = true
-	_warn(config.warn_seconds)
-
-
+# hot-script: rules runs once per warning step of a restart countdown. Per-tick work here: WRITE IT IN RUST.
 func _warn(seconds: int) -> void:
 	var first: Dictionary = updates[0] if not updates.is_empty() else {"id": "", "to": ""}
 	var content := str(first["id"]) if updates.size() < 2 else "%s and %d more" % [first["id"], updates.size() - 1]
@@ -268,10 +213,6 @@ func _warn(seconds: int) -> void:
 	warning_sent.emit(seconds, text)
 	if warn_fn.is_valid():
 		warn_fn.call(text)
-
-
-func _players() -> int:
-	return int(players_fn.call()) if players_fn.is_valid() else 0
 
 
 func _reset() -> void:
