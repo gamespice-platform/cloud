@@ -13,6 +13,7 @@ static func resolve_only(c: Node, content_id: StringName, version: String, manif
 	return result
 
 
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 static func resolve(c: Node,
 	content_id: StringName,
 	version: String = "",

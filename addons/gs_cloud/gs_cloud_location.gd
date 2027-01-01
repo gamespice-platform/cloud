@@ -144,6 +144,7 @@ static func apply(config: GSCloudConfig) -> void:
 
 
 ## The folder to use now, after any pending move.
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 static func resolve() -> String:
 	notice = ""
 	var cfg := ConfigFile.new()
@@ -244,6 +245,7 @@ static func _write_users(dir: String, users: PackedStringArray) -> void:
 	file.store_string("\n".join(users) + "\n")
 
 
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 static func _join(dir: String) -> void:
 	var users := _users(dir)
 	if users.has(_me()):

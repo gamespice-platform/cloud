@@ -50,6 +50,7 @@ func is_supported() -> GSResult:
 	return GSResult.success(true)
 
 
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func fetch(
 	file: GSCloudFile,
 	_manifest: GSCloudManifest,

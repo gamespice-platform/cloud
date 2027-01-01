@@ -14,6 +14,7 @@ const _Settings := preload("gs_cloud_publisher_settings.gd")
 ## empty when the source has neither.
 ## `runs_code` is computed here and never taken from the author's file, because a pack that says it is
 ## data and ships a script is what the scan exists to catch. Paths are checked against what ships.
+# hot-script: rules publish tool, run by hand. Per-tick work here: WRITE IT IN RUST.
 static func provides_for(
 	pub: RefCounted,
 	source_dir: String,

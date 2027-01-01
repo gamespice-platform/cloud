@@ -6,6 +6,7 @@ const CHANNEL := "cloud.dl"
 
 
 ## Evicts for [param need] bytes; when the ceiling refuses, only the measured free space may refuse the download.
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 static func ensure_room(store: RefCounted, need: int, protect: PackedStringArray = PackedStringArray()) -> GSResult:
 	var pruned: GSResult = store.prune(need, protect)
 	if not pruned.ok and pruned.error.code == GSError.CODE_QUOTA and store.has_measured_free():

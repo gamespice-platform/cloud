@@ -39,6 +39,7 @@ func _init(p_config: GSCloudConfig) -> void:
 ## Godot mounts packs, the cache stores objects by hash, so this writes a thin PCK pointing content paths at
 ## cached bytes. The pack is cached under the manifest key, so a later run's remount is one call.
 ## [param store] must already hold every required object; run the downloader first.
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func mount(
 	manifest: GSCloudManifest,
 	store: GSCloudStore,
@@ -58,6 +59,7 @@ func mount(
 	return result
 
 
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func _mount_locked(  # perf-lint: allow untyped_array mount()'s own options dictionary, passed straight through
 	manifest: GSCloudManifest,
 	store: GSCloudStore,
@@ -262,6 +264,7 @@ static func _write_pack(part_path: String, entries: Array[PackedStringArray]) ->
 	return [packer.flush(), "writing", ""]  # perf-lint: allow alloc once per pack build, off the main thread
 
 
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func _mount_more(
 	manifest: GSCloudManifest,
 	store: GSCloudStore,
@@ -483,6 +486,7 @@ func _pack_fingerprint(manifest: GSCloudManifest, files: Array[GSCloudFile]) -> 
 	).substr(0, 16)
 
 
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func _verify_objects(
 	files: Array[GSCloudFile],
 	store: GSCloudStore,
@@ -522,6 +526,7 @@ func _verify_objects(
 
 
 ## Confirms every mounted path is inside the manifest's prefix and resolvable.
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func _check_prefix(
 	manifest: GSCloudManifest,
 	files: Array[GSCloudFile]

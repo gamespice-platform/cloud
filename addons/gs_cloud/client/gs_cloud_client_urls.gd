@@ -30,6 +30,7 @@ signal manifest_from_cache(manifest: GSCloudManifest, detail: String)
 
 ## Manifest URLs to try for this content, best first: every local base before any network base,
 ## because the disk is cheaper than a request whatever layout it is in and works offline.
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func manifest_urls_for(
 	content_id: StringName, version: String = ""
 ) -> PackedStringArray:
@@ -50,6 +51,7 @@ func _http_manifest_urls(content_id: StringName, version: String) -> PackedStrin
 
 
 ## One base, every template, primary first.
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func _expand_all(
 	base: String, content_id: StringName, version: String
 ) -> PackedStringArray:
@@ -87,6 +89,7 @@ func resolved_http_base_urls() -> PackedStringArray:
 	return out
 
 
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func _expand_manifest_url(
 	base: String, content_id: StringName, version: String
 ) -> String:
@@ -94,6 +97,7 @@ func _expand_manifest_url(
 
 
 ## The substitution itself, for the primary template and every fallback alike.
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 static func _expand_with(
 	template: String, base: String, content_id: StringName, version: String
 ) -> String:

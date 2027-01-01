@@ -55,6 +55,7 @@ const ALGORITHM := "RS256"
 
 
 ## Builds an envelope around manifest bytes.
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 static func wrap(
 	payload: PackedByteArray,
 	signature_b64: String,

@@ -100,6 +100,7 @@ func is_supported() -> GSResult:
 	return GSResult.success(true)
 
 
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func fetch(
 	file: GSCloudFile,
 	_manifest: GSCloudManifest,
@@ -267,6 +268,7 @@ func fetch(
 ## file deadline is not given another 30 to do it in.
 ##
 ## Returns the delegate's [GSResult], or a [GSCloudNetchanTimeout] marker.
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func _request_chunk(
 	sha256: String,
 	offset: int,
@@ -307,6 +309,7 @@ func _request_chunk(
 ##
 ## Every return path must set [code]done[/code], including the failing ones —
 ## the caller's loop has no other way to tell "still waiting" from "answered".
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func _request_chunk_into(
 	box: Dictionary, sha256: String, offset: int, length: int
 ) -> void:

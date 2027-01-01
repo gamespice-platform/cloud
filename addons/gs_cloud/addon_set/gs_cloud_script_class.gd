@@ -123,6 +123,7 @@ static func entries_for(scripts: Dictionary, known: Dictionary = {}) -> Array[Di
 
 ## The build's list, with every entry under [param replaced_dirs] dropped and
 ## [param added] put in their place. Sorted by class, as the editor writes it.
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 static func merge(
 	base_list: Array, replaced_dirs: PackedStringArray, added: Array[Dictionary]
 ) -> Array[Dictionary]:

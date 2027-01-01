@@ -56,6 +56,7 @@ const MIN_SIGNATURE_BYTES := MIN_KEY_BITS / 8
 ## on any difference in key order or number formatting, and then "signature
 ## invalid" means "our JSON writer changed" rather than anything about the
 ## signature.
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 static func verify(
 	bytes: PackedByteArray,
 	signature_b64: String,
@@ -113,6 +114,7 @@ static func verify(
 ## every wrong length, a key off the curve and a signature that does not match; never returns
 ## success for anything it did not check. Verification costs a second or two of script time, so
 ## verify a token once and keep the verdict.
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 static func verify_ed25519(
 	bytes: PackedByteArray,
 	signature: PackedByteArray,
@@ -222,6 +224,7 @@ static func _match_segments(pattern: String, content_id: String) -> bool:
 ## is not entitled to this id is exactly the attack the scope exists for, and a scope
 ## check on an unverified manifest is a check on a claim the attacker wrote. Verification
 ## first, then entitlement, and the failure says which.
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 static func verify_for(
 	bytes: PackedByteArray,
 	signature_b64: String,
@@ -266,6 +269,7 @@ static func verify_for(
 ## [member GSCloudManifest.signature_key_id] that key is tried first, but the
 ## others are still tried — a manifest is not trusted to tell the truth about
 ## which key signed it, only to hint.
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 static func verify_any(
 	bytes: PackedByteArray,
 	signature_b64: String,
@@ -308,6 +312,7 @@ static func verify_any(
 ## The private key must never ship inside a game build. Sign during publishing —
 ## in CI, or on the machine that runs [GSCloudPublisher] — and distribute only
 ## the public half.
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 static func sign(
 	bytes: PackedByteArray,
 	private_key_pem: String

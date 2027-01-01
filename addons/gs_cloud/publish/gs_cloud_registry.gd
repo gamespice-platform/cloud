@@ -66,6 +66,7 @@ func _headers() -> Dictionary:
 ##
 ## Returns the claim's `id` and the `content_id` the server resolved, which is what
 ## the manifest must then be built with -- the server's answer, not a guess.
+# hot-script: rules publish tool, run by hand. Per-tick work here: WRITE IT IN RUST.
 func claim(
 	repo_name: String,
 	version: String,
@@ -128,6 +129,7 @@ static func solo_from_metadata(metadata: Dictionary) -> bool:
 
 
 ## The `complete` request body. `solo` is sent only when true, so the site's default stands otherwise.
+# hot-script: rules publish tool, run by hand. Per-tick work here: WRITE IT IN RUST.
 static func complete_body(
 	claim_id: int,
 	file_count: int,
@@ -160,6 +162,7 @@ static func complete_body(
 ## The bytes are in. [param file_count] and [param byte_size] are what ACTUALLY
 ## landed, which is what the member's allowance is charged -- the claim's numbers were
 ## a statement of intent.
+# hot-script: rules publish tool, run by hand. Per-tick work here: WRITE IT IN RUST.
 func complete(
 	claim_id: int,
 	file_count: int,

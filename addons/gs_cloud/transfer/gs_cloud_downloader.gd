@@ -126,6 +126,7 @@ func _ensure_http() -> void:
 ## [param groups] selects optional content groups; empty fetches only ungrouped (required) files.
 ## Returns [code]{fetched, skipped, failed, bytes}[/code]. Succeeds when every [member GSCloudFile.required]
 ## file is present; optional failures are counted, not fatal.
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func sync(
 	manifest: GSCloudManifest,
 	groups: PackedStringArray = PackedStringArray()
@@ -419,6 +420,7 @@ func _run_bundle(manifest: GSCloudManifest, wanted: Dictionary) -> int:
 
 ## One pool worker: takes the next queued file until the queue is empty.
 ## Every return path must emit [signal _worker_done]; [method sync] counts them, and a silent return hangs it.
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func _worker(
 	queue: Array[GSCloudFile],
 	results: Dictionary,
@@ -483,6 +485,7 @@ func _worker(
 
 
 ## Tries every available source, in priority order, with retries.
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func _fetch_with_failover(
 	file: GSCloudFile,
 	manifest: GSCloudManifest
@@ -546,6 +549,7 @@ func _fetch_with_failover(
 ## with no way to reach [param manifest]'s content, appending a sentence to [param skipped] for each.
 ## The third is why this takes a manifest: an always-built HTTP source with no base URLs would sit ahead of
 ## the netchan source that can serve, wasting an attempt per file. See [method GSCloudSource.can_serve].
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func _ordered_sources(
 	manifest: GSCloudManifest, skipped: Array[String]
 ) -> Array[GSCloudSource]:

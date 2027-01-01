@@ -256,6 +256,7 @@ func discard_partial(sha256: String) -> void:
 
 ## Promotes a verified partial into the object store; the hash is checked here and nowhere else,
 ## and a mismatch is discarded, not retried. [param scheduler] slices the hashing (null: synchronous).
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func commit_partial(
 	sha256: String,
 	scheduler: GSScheduler = null

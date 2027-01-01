@@ -84,6 +84,7 @@ func can_serve(_manifest: GSCloudManifest) -> GSResult:
 ##
 ## Never write into the object directory directly — commit is the only place
 ## verification happens, and bypassing it is how unverified content gets mounted.
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func fetch(
 	_file: GSCloudFile,
 	_manifest: GSCloudManifest,

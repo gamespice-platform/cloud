@@ -135,6 +135,7 @@ func describe_pending() -> Dictionary: # perf-lint: allow untyped_array a log re
 
 ## [method download] that waits out a 429 or 5xx (Retry-After first, else exponential backoff with
 ## jitter) and asks the same base again, up to [member throttle_retries] / [member server_error_retries].
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func download_with_backoff(
 	base: String, url: String, dest: String, from: int, extra_headers: Dictionary = {}
 ) -> GSResult:
@@ -249,6 +250,7 @@ func is_supported() -> GSResult:
 	return GSResult.success(true)
 
 
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func fetch(
 	file: GSCloudFile,
 	manifest: GSCloudManifest,
@@ -380,6 +382,7 @@ func fetch(
 ## [param wanted] names, verifying the archive's hash and then each entry's own. One request
 ## instead of one per object. Returns `{objects, bytes}`; a failure leaves the per-file path
 ## to fetch whatever is still missing, so it is never fatal to the sync.
+# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func fetch_bundle(
 	manifest: GSCloudManifest,
 	store: GSCloudStore,

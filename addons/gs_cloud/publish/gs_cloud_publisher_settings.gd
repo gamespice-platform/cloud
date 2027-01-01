@@ -10,6 +10,7 @@ const MAX_FILES := 64
 ## Value: Array of field dictionaries for [param content_id]. [param own] is what `provides.json`
 ## already lists. Strict: a broken file, a bad field or a repeated name fails the publish. A file
 ## naming another item is left out: a game build links other packs' addons, and their settings are theirs.
+# hot-script: rules publish tool, run by hand. Per-tick work here: WRITE IT IN RUST.
 static func merged(
 	content_id: String, source_dir: String, relatives: PackedStringArray, extra: Dictionary, own: Array
 ) -> GSResult:
@@ -48,6 +49,7 @@ static func merged(
 	return GSResult.success(fields)
 
 
+# hot-script: rules publish tool, run by hand. Per-tick work here: WRITE IT IN RUST.
 static func _add(fields: Array, seen: Dictionary, raw: Array, where: String) -> GSResult:
 	for f: Variant in raw:
 		if not f is Dictionary:
@@ -67,6 +69,7 @@ static func _add(fields: Array, seen: Dictionary, raw: Array, where: String) -> 
 
 
 ## `item_settings.json` at the root, `<addon>/item_settings.json` or `addons/<addon>/item_settings.json`.
+# hot-script: rules publish tool, run by hand. Per-tick work here: WRITE IT IN RUST.
 static func _is_fragment(rel: String) -> bool:
 	if rel.get_file() != GSItemSettings.FRAGMENT_FILE:
 		return false
