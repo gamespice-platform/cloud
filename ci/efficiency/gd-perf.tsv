@@ -516,7 +516,6 @@ addons/gs_cloud/server/gs_cloud_auto_update.gd::_check::string_build	10
 addons/gs_cloud/server/gs_cloud_auto_update.gd::_check::untyped_array	1
 addons/gs_cloud/server/gs_cloud_auto_update.gd::_cvar_text::string_build	2
 addons/gs_cloud/server/gs_cloud_auto_update.gd::_players::dynamic_call	1
-addons/gs_cloud/server/gs_cloud_auto_update.gd::_process::dynamic_call	1
 addons/gs_cloud/server/gs_cloud_auto_update.gd::_read_pointer::string_build	2
 addons/gs_cloud/server/gs_cloud_auto_update.gd::_update_fields::alloc	1
 addons/gs_cloud/server/gs_cloud_auto_update.gd::_update_fields::string_build	1
@@ -657,7 +656,6 @@ addons/gs_cloud/store/gs_cloud_store.gd::prune::untyped_array	1
 addons/gs_cloud/store/gs_cloud_store.gd::quota_report::untyped_array	1
 addons/gs_cloud/store/gs_cloud_store.gd::release_refs::alloc	1
 addons/gs_cloud/store/gs_cloud_store.gd::release_refs::untyped_array	1
-addons/gs_cloud/store/gs_cloud_store.gd::sweep_partials::alloc	1
 addons/gs_cloud/store/gs_cloud_store_eviction.gd::evict::alloc	4
 addons/gs_cloud/store/gs_cloud_store_eviction.gd::evict::untyped_array	5
 addons/gs_cloud/store/gs_cloud_store_eviction.gd::held_now::dynamic_call	1

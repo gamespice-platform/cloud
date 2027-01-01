@@ -378,7 +378,6 @@ addons/gs_cloud/publish/gs_cloud_uploader.gd::versions::hot_gdscript	7
 addons/gs_cloud/server/gs_cloud_auto_update.gd::_check::hot_gdscript	61
 addons/gs_cloud/server/gs_cloud_auto_update.gd::_cvar_text::hot_gdscript	8
 addons/gs_cloud/server/gs_cloud_auto_update.gd::_players::hot_gdscript	1
-addons/gs_cloud/server/gs_cloud_auto_update.gd::_process::hot_gdscript	1
 addons/gs_cloud/server/gs_cloud_auto_update.gd::_read_pointer::hot_gdscript	8
 addons/gs_cloud/server/gs_cloud_auto_update.gd::_start_countdown::hot_gdscript	9
 addons/gs_cloud/server/gs_cloud_auto_update.gd::_update_fields::hot_gdscript	4
@@ -487,12 +486,12 @@ addons/gs_cloud/store/gs_cloud_store.gd::set_game_pinned::hot_gdscript	1
 addons/gs_cloud/store/gs_cloud_store.gd::set_pinned::hot_gdscript	1
 addons/gs_cloud/store/gs_cloud_store.gd::shortfall::hot_gdscript	3
 addons/gs_cloud/store/gs_cloud_store.gd::size_of::hot_gdscript	3
-addons/gs_cloud/store/gs_cloud_store.gd::sweep_partials::hot_gdscript	19
+addons/gs_cloud/store/gs_cloud_store.gd::sweep_partials::hot_gdscript	1
 addons/gs_cloud/store/gs_cloud_store.gd::total_bytes::hot_gdscript	1
 addons/gs_cloud/store/gs_cloud_store.gd::touch::hot_gdscript	4
 addons/gs_cloud/store/gs_cloud_store.gd::verify_all::hot_gdscript	1
 addons/gs_cloud/store/gs_cloud_store.gd::web_limit::hot_gdscript	4
-addons/gs_cloud/store/gs_cloud_store_eviction.gd::evict::hot_gdscript	28
+addons/gs_cloud/store/gs_cloud_store_eviction.gd::evict::hot_gdscript	27
 addons/gs_cloud/store/gs_cloud_store_eviction.gd::held_now::hot_gdscript	4
 addons/gs_cloud/store/gs_cloud_store_inventory.gd::delete::hot_gdscript	27
 addons/gs_cloud/store/gs_cloud_store_inventory.gd::inventory::hot_gdscript	24
