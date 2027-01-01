@@ -418,6 +418,7 @@ func entry_scene_path() -> String:
 
 
 ## A stable key for this exact content set, for cache indexes and log lines.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func key() -> String:
 	return "%s@%s" % [content_id, version]
 
@@ -478,6 +479,7 @@ func side_counts() -> Dictionary:
 
 ## Unique content hashes. Shorter than [member files] when a file appears twice
 ## under different paths, which deduplication makes free.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func unique_hashes() -> PackedStringArray:
 	var seen := {}
 	for f in files:

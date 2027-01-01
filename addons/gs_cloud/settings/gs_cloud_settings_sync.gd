@@ -37,6 +37,7 @@ func pending_count() -> int:
 
 
 ## Whether [param scope] is one the account holds.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func is_synced_scope(scope: String) -> bool:
 	if scope == "global" or scope.begins_with("game:"):
 		return _Settings.valid_scope(scope)
@@ -53,6 +54,7 @@ static func wire_scope(scope: String) -> Dictionary:
 	return {"kind": scope.left(colon), "id": scope.substr(colon + 1)}
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func scope_of(wire: Variant) -> String:
 	if not (wire is Dictionary):
 		return ""
@@ -221,6 +223,7 @@ func _push_one(key: String) -> GSResult:
 
 
 ## Offline or signed out is not a failure for the caller: the edits stay queued.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func _soften(res: GSResult) -> GSResult:
 	var s := res.error.http_status
 	if res.error.code in [GSError.CODE_NETWORK, GSError.CODE_TIMEOUT] or s == 0 or s >= 500 or s == 429:
@@ -229,6 +232,7 @@ func _soften(res: GSResult) -> GSResult:
 	return res
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func _take_row(r: Dictionary) -> void:
 	var scope := scope_of(r.get("scope"))
 	var row := str(r.get("platform", "all"))
@@ -257,6 +261,7 @@ func _row_for(scope: String, field: String) -> String:
 
 
 ## Known rows (all, then this device's class over it) with queued edits on top; scopes the account no longer holds are cleared.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func _rebuild_all() -> PackedStringArray:
 	var scopes := {}
 	for k: String in _known:
@@ -291,6 +296,7 @@ func _rebuild_all() -> PackedStringArray:
 	return out
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _held_scopes(doc: Dictionary) -> PackedStringArray:
 	var out := PackedStringArray(["global"])
 	for id: String in (doc.get("games", {}) as Dictionary):
@@ -300,6 +306,7 @@ static func _held_scopes(doc: Dictionary) -> PackedStringArray:
 	return out
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _key(scope: String, row: String) -> String:
 	return "%s|%s" % [scope, row]
 
@@ -308,6 +315,7 @@ static func _dict(v: Variant) -> Dictionary:
 	return (v as Dictionary).duplicate(true) if v is Dictionary else {}
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func _save() -> GSResult:
 	var doc := {"schema": SCHEMA, "known": _known, "pending": _pending, "local": _local}
 	var wrote := GSPaths.write_json(cache_path, doc, false)

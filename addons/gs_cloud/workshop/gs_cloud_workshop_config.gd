@@ -53,6 +53,7 @@ func cli_prefix() -> String:
 	return "--cloud-"
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func validate() -> GSResult:
 	if not ["never", "approved", "any"].has(workshop_script_packs):
 		return GSResult.fail(

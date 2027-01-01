@@ -655,6 +655,7 @@ func restart_process() -> GSResult:
 	return GSResult.success(pid)
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func is_mounted(content_key: String) -> bool:
 	return _mounts.has(content_key)
 

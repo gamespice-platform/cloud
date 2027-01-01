@@ -21,6 +21,7 @@ static func describe(store: RefCounted) -> Dictionary:
 
 ## Bytes free on the filesystem holding the cache, or -1 when it cannot be read (always on web, where
 ## the browser's quota is the figure: [method GSCloudStore.free_bytes]).
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func disk_free(store: RefCounted) -> int:
 	if GSPlatform.is_web():
 		return -1
@@ -30,6 +31,7 @@ static func disk_free(store: RefCounted) -> int:
 	return int(dir.get_space_left())
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _bytes_or_unknown(n: int) -> String:
 	return GSPaths.format_bytes(n) if n >= 0 else "unknown"
 
@@ -37,6 +39,7 @@ static func _bytes_or_unknown(n: int) -> String:
 ## The detail of a quota refusal from [method GSCloudStore.prune]: everything an operator needs to act on it
 ## without reading code -- the limit and the key that sets it, what is referenced and so cannot be evicted,
 ## and the disk free, since a full ceiling on an empty disk is a setting to change and not a disk to clean.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func quota_detail(store: RefCounted, freed: int, target: int, referenced_objects: int) -> String:
 	var cfg: GSCloudConfig = store.config
 	var key := cfg.limit_key()

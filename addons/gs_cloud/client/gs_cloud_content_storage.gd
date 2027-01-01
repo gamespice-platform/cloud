@@ -64,6 +64,7 @@ func set_context(game_slug: String, server_id: String = "", server_addr: String 
 
 
 ## A settings slug from free text: lowercase, anything but a-z, 0-9 and "-" turned into "-". "" stays "".
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func slug_of(text: String) -> String:
 	var out := ""
 	for c in text.to_lower():
@@ -72,6 +73,7 @@ static func slug_of(text: String) -> String:
 
 
 ## The scopes a pack counts against: the game it belongs to (the context's, else the manifest's) and the server joined.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func scopes_for(manifest: GSCloudManifest) -> PackedStringArray:
 	var out := PackedStringArray()
 	var g := game if game != "" else slug_of(str(manifest.metadata.get("game", manifest.content_id)))
@@ -83,6 +85,7 @@ func scopes_for(manifest: GSCloudManifest) -> PackedStringArray:
 
 
 ## "Keep after restart" for what is downloading now.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func keep() -> bool:
 	return bool(resolver.value("keep_after_restart", game, server))
 

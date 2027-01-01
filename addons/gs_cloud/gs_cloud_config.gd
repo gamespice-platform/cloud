@@ -287,10 +287,12 @@ func platform_settings() -> Dictionary:
 
 
 ## The key that sets [method effective_cache_bytes] here, for a message that tells an operator what to change.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func limit_key() -> String:
 	return "mobile_cache_bytes" if GSPlatform.is_mobile() else "cache_bytes"
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func objects_dir() -> String:
 	return cache_dir.path_join("objects")
 
@@ -339,6 +341,7 @@ func built_dir() -> String:
 	return cache_dir.path_join("built")
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func index_path() -> String:
 	return cache_dir.path_join("index.json")
 

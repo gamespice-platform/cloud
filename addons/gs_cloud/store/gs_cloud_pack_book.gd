@@ -54,6 +54,7 @@ func load_file() -> void:
 				pinned_games.append(str(g))
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func save() -> void:
 	if not dirty:
 		return
@@ -66,6 +67,7 @@ func save() -> void:
 
 ## Notes that [param manifest] is in the store, creating or refreshing its record. It is attributed to each of [param scopes] (a scope is
 ## `game:<slug>` or `server:<id>`). With [param keep] false a new record is ephemeral, swept at the next start; keeping clears that.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func record(manifest: GSCloudManifest, now: int, scopes: PackedStringArray = PackedStringArray(), keep: bool = true) -> void:
 	var key := manifest.key()
 	var kind := str(manifest.metadata.get("kind", "game"))
@@ -104,6 +106,7 @@ func touch_scope(key: String, scope: String, now: int) -> void:
 
 
 ## Every object hash a pinned pack needs.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func pinned_hashes() -> Dictionary:
 	var out := {}
 	for k in records:

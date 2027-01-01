@@ -23,6 +23,7 @@ static func defaults() -> Dictionary:
 
 
 ## Whether [param scope] is `global`, `game:<slug>` or `server:<id>` (a numeric id, a slug or `addr:<host:port>`).
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func valid_scope(scope: String) -> bool:
 	if scope == "global":
 		return true
@@ -42,6 +43,7 @@ static func valid_scope(scope: String) -> bool:
 
 ## Checks one layer and returns it cleaned to the known fields, or a failure naming the first bad one. Sizes may be text ("4GB").
 ## Unknown fields are dropped (a newer document stays readable); a null field means "not set".
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func sanitize(raw: Variant, label: String = "settings") -> GSResult:
 	if not (raw is Dictionary):
 		return GSResult.fail(GSError.CODE_INVALID, "%s: expected a dictionary of settings." % label)
@@ -57,6 +59,7 @@ static func sanitize(raw: Variant, label: String = "settings") -> GSResult:
 	return GSResult.success(out)
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _field(f: String, v: Variant, label: String) -> GSResult:
 	var name := "%s.%s" % [label, f]
 	match f:
@@ -73,12 +76,14 @@ static func _field(f: String, v: Variant, label: String) -> GSResult:
 	return GSBytes.parse_variant(v, name)
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _choice(v: Variant, allowed: PackedStringArray, name: String) -> GSResult:
 	if (v is String or v is StringName) and allowed.has(String(v)):
 		return GSResult.success(String(v))
 	return GSResult.fail(GSError.CODE_INVALID, "%s must be one of %s." % [name, ", ".join(allowed)])
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _slug(id: String) -> bool:
 	if id.is_empty() or id.length() > 64:
 		return false
@@ -89,6 +94,7 @@ static func _slug(id: String) -> bool:
 	return true
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _host_port(text: String) -> bool:
 	var colon := text.rfind(":")
 	if colon <= 0 or not text.substr(colon + 1).is_valid_int():

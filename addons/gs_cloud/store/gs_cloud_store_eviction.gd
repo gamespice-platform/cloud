@@ -5,6 +5,7 @@ extends RefCounted
 
 
 ## Whether [param h] is claimed by content mounted or downloaded in this process. A ref from an earlier session does not count.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func held_now(store: RefCounted, h: String) -> bool:
 	for k: Variant in (store._index[h]["refs"] as Array):
 		if store._session_keys.has(k) or (store.in_use_fn.is_valid() and bool(store.in_use_fn.call(k))):
@@ -16,6 +17,7 @@ static func held_now(store: RefCounted, h: String) -> bool:
 ## only refs are from an earlier session (other maps' art nobody has mounted since the page opened). Pinned and held ones stay,
 ## and so do the [param protect] hashes (the content a sync is making room for).
 ## Returns `{freed, candidates}`.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func evict(store: RefCounted, target: int, protect: PackedStringArray = PackedStringArray()) -> Dictionary:
 	var index: Dictionary = store._index
 	var pinned: Dictionary = store.packs.pinned_hashes()

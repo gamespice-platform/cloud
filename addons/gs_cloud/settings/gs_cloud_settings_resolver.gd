@@ -58,6 +58,7 @@ func set_hint(layer: Dictionary) -> GSResult:
 
 
 ## Sets the player's layer for [param scope] (`global`, `game:<slug>`, `server:<id>`); an empty layer clears it.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func set_player(scope: String, layer: Dictionary) -> GSResult:
 	if not _Settings.valid_scope(scope):
 		return GSResult.fail(GSError.CODE_INVALID, "'%s' is not a settings scope (global, game:<slug> or server:<id>)." % scope.left(64))
@@ -92,6 +93,7 @@ func player_layer(scope: String) -> Dictionary:
 ## `{values, sources, hint_refused}` for [param game] on [param server] (either may be empty): every field's value, the layer that set it
 ## ([code]player_server[/code], [code]player_game[/code], [code]player_global[/code], [code]hint[/code], [code]developer[/code], [code]platform[/code]),
 ## and the hinted fields refused for asking for more traffic. [code]quota_bytes[/code] is this scope's own limit: the global layer sets the store's ceiling ([method global_quota_bytes]), not each game's.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func effective(game: String = "", server: String = "") -> Dictionary:
 	var key := game + "|" + server
 	if not _cache.has(key):
@@ -100,6 +102,7 @@ func effective(game: String = "", server: String = "") -> Dictionary:
 
 
 ## One field of [method effective].
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func value(field: String, game: String = "", server: String = "") -> Variant:
 	return (effective(game, server)["values"] as Dictionary).get(field)
 
@@ -119,6 +122,7 @@ func should_fetch(required: bool, moment: String, game: String = "", server: Str
 
 
 ## The player layers as one dictionary, for saving; [method load_dict] reads it back.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func to_dict() -> Dictionary:
 	return {"schema": _Settings.SCHEMA, "global": _global.duplicate(), "games": _games.duplicate(true), "servers": _servers.duplicate(true)}
 
@@ -162,10 +166,12 @@ func load_file(path: String) -> GSResult:
 	return load_dict(read.value)
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func _table_for(scope: String) -> Dictionary:
 	return _servers if scope.begins_with("server:") else _games
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func _resolve(game: String, server: String) -> Dictionary:
 	var values := {}
 	var sources := {}
@@ -195,6 +201,7 @@ func _resolve(game: String, server: String) -> Dictionary:
 
 
 ## Whether [param asked] is no more client traffic than [param base] for [param field].
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func _lowers(field: String, asked: Variant, base: Variant) -> bool:
 	if field == "background_bytes_per_sec":
 		return int(asked) > 0 and (int(base) == 0 or int(asked) <= int(base))

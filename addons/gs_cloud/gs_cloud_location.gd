@@ -40,6 +40,7 @@ static func supported() -> bool:
 
 
 ## The location with no choice made: the launcher's folder, else app data.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func default_dir() -> String:
 	return _launcher if _launcher != "" else default_path
 
@@ -72,6 +73,7 @@ static func away() -> PackedStringArray:
 	return out
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func writable(dir: String) -> bool:
 	if DirAccess.make_dir_recursive_absolute(dir) != OK and not DirAccess.dir_exists_absolute(dir):
 		return false
@@ -189,6 +191,7 @@ static func resolve() -> String:
 
 
 ## Brings over the folders left behind that are reachable again; returns those still to come, and says so.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _collect(behind: PackedStringArray) -> PackedStringArray:
 	var left := PackedStringArray()
 	for dir in behind:
@@ -204,6 +207,7 @@ static func _collect(behind: PackedStringArray) -> PackedStringArray:
 
 
 ## [method _move], keeping the originals unless this game is the folder's only user.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _take(from: String, to: String) -> bool:
 	var users := _users(from)
 	var me := _me()
@@ -220,15 +224,18 @@ static func _take(from: String, to: String) -> bool:
 	return true
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _me() -> String:
 	return ProjectSettings.globalize_path("user://").simplify_path()
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _users(dir: String) -> PackedStringArray:
 	var path := dir.path_join(USERS)
 	return FileAccess.get_file_as_string(path).split("\n", false) if FileAccess.file_exists(path) else PackedStringArray()
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _write_users(dir: String, users: PackedStringArray) -> void:
 	var file := FileAccess.open(dir.path_join(USERS), FileAccess.WRITE)
 	if file == null:
@@ -246,6 +253,7 @@ static func _join(dir: String) -> void:
 	_write_users(dir, users)
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _tell_launcher() -> void:
 	if _launcher == "" or _same(_launcher, _active):
 		return
@@ -270,16 +278,19 @@ static func reset() -> void:
 	_busy = false
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _shown(dir: String) -> String:
 	return ProjectSettings.globalize_path(dir)
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _same(a: String, b: String) -> bool:
 	return _shown(a).simplify_path() == _shown(b).simplify_path()
 
 
 ## Whether two spellings reach one folder (another letter case, a link). Strings cannot tell, and a
 ## "move" between them would copy each file onto itself and then delete it: write and look.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _same_folder(a: String, b: String) -> bool:
 	if _same(a, b):
 		return true
@@ -296,6 +307,7 @@ static func _same_folder(a: String, b: String) -> bool:
 
 
 ## Whether [param dir] is somewhere below [param parent], by any spelling.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _under(dir: String, parent: String) -> bool:
 	var at := _shown(dir).simplify_path()
 	while at != at.get_base_dir():
@@ -330,6 +342,7 @@ static func _own_folder(dir: String) -> String:
 	return dir
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _json(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
@@ -339,6 +352,7 @@ static func _json(path: String) -> Dictionary:
 
 ## Renames where it can, else copies; originals are deleted only once everything arrived, and never
 ## with [param keep]. A store already at [param to] keeps its records: the two lists are merged.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _move(from: String, to: String, keep: bool) -> bool:
 	var renamed: PackedStringArray = []
 	var copied: PackedStringArray = []
@@ -371,6 +385,7 @@ static func _move(from: String, to: String, keep: bool) -> bool:
 	return true
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _merge(src: String, dst: String) -> bool:
 	var into := _json(dst)
 	var add := _json(src)
@@ -389,6 +404,7 @@ static func _merge(src: String, dst: String) -> bool:
 
 
 ## Both stores' records: keys and list items are added, the later time and a set pin win.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _union(into: Dictionary, add: Dictionary) -> void:
 	for key: Variant in add:
 		var mine: Variant = into.get(key)
@@ -407,6 +423,7 @@ static func _union(into: Dictionary, add: Dictionary) -> void:
 			into[key] = bool(mine) or bool(theirs)
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _copy(src: String, dst: String, is_dir: bool) -> bool:
 	if not is_dir:
 		var tree := Engine.get_main_loop() as SceneTree
@@ -427,6 +444,7 @@ static func _copy(src: String, dst: String, is_dir: bool) -> bool:
 	return true
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _remove(path: String) -> void:
 	var access := DirAccess.open(path)
 	if access != null:
