@@ -44,10 +44,8 @@ static func provides_for(
 		return settings
 	if not (settings.value as Array).is_empty():
 		provides["settings"] = settings.value
-	if not written:
-		if not provides.has("settings"):
-			return GSResult.success({})
-		# A settings-only block is valid, except that a block makes an addon pack a root overlay.
+	# A settings-only block is valid, except that a block makes an addon pack a root overlay.
+	if not written and provides.has("settings"):
 		if GSCloudProvides.is_root_overlay(provides, relatives):
 			return GSResult.fail(
 				GSError.CODE_INVALID,
@@ -79,6 +77,11 @@ static func provides_for(
 		GSLog.info(CHANNEL, "pack runs code", {
 			"content": pub.content_id, "why": ", ".join((scanned.value as Dictionary)["reasons"]),
 		})
+	# With no provides.json and no settings, only a pack that runs code gets a block, and an addon
+	# pack gets none.
+	var bare: bool = not written and not provides.has("settings")
+	if bare and (not provides["runs_code"] or GSCloudProvides.is_root_overlay(provides, relatives)):
+		provides = {}
 	return GSResult.success(provides)
 
 

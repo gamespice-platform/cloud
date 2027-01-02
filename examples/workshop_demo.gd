@@ -13,7 +13,7 @@ extends Node
 ## [/codeblock]
 
 const WORK := "user://gs_cloud_workshop_demo"
-const CHECKS := 56
+const CHECKS := 58
 
 var _failures := 0
 var _checks := 0
@@ -163,6 +163,11 @@ func _check_publish_validation() -> void:
 	_write(plain, "data.txt", "no provides here")
 	var rp := _publish(plain, "ws_plain")
 	_check(rp.ok and (rp.value as Dictionary)["manifest"].provides.is_empty(), "a pack with no provides.json publishes as before, with none")
+
+	var bare := WORK.path_join("src_bare_code")
+	_write(bare, "main.gd", "extends Node\n")
+	var rb := _publish(bare, "ws_bare_code")
+	_check(rb.ok and (rb.value as Dictionary)["manifest"].provides.get("runs_code") == true, "a pack with a script and no provides.json publishes with runs_code true")
 
 
 func _check_mount_and_sessions() -> void:
@@ -376,6 +381,24 @@ func _check_scan_alone() -> void:
 	_check(not verdicts["e.res"] and not verdicts["f.txt"], "and neither do a plain binary resource or a text file")
 	var kinds := GSCloudScriptScan.scan(PackedStringArray(), reader, {"entries": [{"kind": "tool", "id": "t"}]})
 	_check(bool((kinds.value as Dictionary)["runs_code"]), "an entry of kind tool always runs code")
+	files = {
+		"script.material": _compressed("....GDScript....".repeat(600)),
+		"plain.res": _compressed("....Mesh....".repeat(600)),
+		"broken.res": _compressed("....Mesh....").slice(0, 20),
+	}
+	var packed := func(p: String) -> PackedByteArray: return files[p]
+	for p: String in files:
+		var r := GSCloudScriptScan.scan(PackedStringArray([p]), packed)
+		verdicts[p] = bool((r.value as Dictionary)["runs_code"])
+	_check(verdicts["script.material"] and verdicts["broken.res"] and not verdicts["plain.res"], "a compressed resource is searched unpacked, and one that cannot be unpacked counts", str(verdicts))
+
+
+func _compressed(text: String) -> PackedByteArray:
+	var path := "user://scan_compressed.bin"
+	var out := FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	out.store_buffer(text.to_utf8_buffer())
+	out.close()
+	return FileAccess.get_file_as_bytes(path)
 
 
 # harness
