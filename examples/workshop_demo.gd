@@ -398,7 +398,11 @@ func _compressed(text: String) -> PackedByteArray:
 	var out := FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	out.store_buffer(text.to_utf8_buffer())
 	out.close()
-	return FileAccess.get_file_as_bytes(path)
+	var bytes := FileAccess.get_file_as_bytes(path)
+	# A compressed binary resource is the same container under the magic "RSCC".
+	for i in range(4):
+		bytes[i] = "RSCC".unicode_at(i)
+	return bytes
 
 
 # harness
