@@ -17,7 +17,7 @@ extends RefCounted
 
 const CODE_EXTENSIONS: Array[String] = ["gd", "gdc", "cs", "gdextension", "so", "dll", "dylib", "wasm"]
 const TEXT_RESOURCES: Array[String] = ["tscn", "tres"]
-## Every extension the engine's binary resource loader takes.
+## Always read. The scan also reads every other extension the engine can load a resource from.
 const BINARY_RESOURCES: Array[String] = ["scn", "res"]
 
 ## Largest unpacked size of a compressed resource that is read.
@@ -45,7 +45,7 @@ static func scan(paths: PackedStringArray, reader: Callable, provides: Dictionar
 			var bytes: PackedByteArray = reader.call(p)
 			if _text_runs_code(bytes.get_string_from_utf8()):
 				reasons.append("%s (script in a resource)" % p)
-		elif BINARY_RESOURCES.has(ext):
+		elif BINARY_RESOURCES.has(ext) or ResourceLoader.get_recognized_extensions_for_type("Resource").has(ext):
 			var bin: PackedByteArray = reader.call(p)
 			if _binary_runs_code(bin):
 				reasons.append("%s (script class in a binary resource)" % p)
