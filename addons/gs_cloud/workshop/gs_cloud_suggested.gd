@@ -134,7 +134,6 @@ static func mode_for_choice(choice: String) -> String:
 	return ""
 
 
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func valid_mode(mode: String) -> bool:
 	for g in mode.split(","):
 		var t := g.strip_edges()

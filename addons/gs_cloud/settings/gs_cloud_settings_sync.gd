@@ -261,7 +261,6 @@ func _row_for(scope: String, field: String) -> String:
 
 
 ## Known rows (all, then this device's class over it) with queued edits on top; scopes the account no longer holds are cleared.
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func _rebuild_all() -> PackedStringArray:
 	var scopes := {}
 	for k: String in _known:
@@ -296,7 +295,6 @@ func _rebuild_all() -> PackedStringArray:
 	return out
 
 
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _held_scopes(doc: Dictionary) -> PackedStringArray:
 	var out := PackedStringArray(["global"])
 	for id: String in (doc.get("games", {}) as Dictionary):

@@ -171,7 +171,6 @@ func _table_for(scope: String) -> Dictionary:
 	return _servers if scope.begins_with("server:") else _games
 
 
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func _resolve(game: String, server: String) -> Dictionary:
 	var values := {}
 	var sources := {}

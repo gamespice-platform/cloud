@@ -156,7 +156,6 @@ func close() -> void:
 
 
 ## Absolute path of an object, whether or not it exists. [method file_for] is the one that opens.
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func path_for(sha256: String) -> String:
 	var h := sha256.to_lower()
 	return config.objects_dir().path_join("%s/%s" % [h.substr(0, 2), h])
@@ -180,7 +179,6 @@ func is_held(sha256: String) -> bool:
 
 ## Removes the file of [param sha256] and its copy in gs_objects; false when that failed. With [param keep] (a set of hashes)
 ## also the built packs holding it: the ones in [param keep] are written out first, the others only they held are forgotten.
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func remove_object(sha256: String, keep: Variant = null) -> bool:
 	var path := path_for(sha256)
 	var err := DirAccess.remove_absolute(path)
@@ -256,7 +254,6 @@ func discard_partial(sha256: String) -> void:
 
 ## Promotes a verified partial into the object store; the hash is checked here and nowhere else,
 ## and a mismatch is discarded, not retried. [param scheduler] slices the hashing (null: synchronous).
-# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func commit_partial(
 	sha256: String,
 	scheduler: GSScheduler = null
@@ -404,7 +401,6 @@ func is_over_limit() -> bool:
 
 
 ## Bytes that would need to be freed to fit [param incoming] more.
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func shortfall(incoming: int = 0) -> int:
 	if _limit_bytes <= 0:
 		return 0
@@ -541,7 +537,6 @@ func _record(sha256: String, size: int) -> void:
 	_index_dirty = true
 
 
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func _forget(sha256: String) -> void:
 	if not _index.has(sha256):
 		return
@@ -676,7 +671,6 @@ func _rebuild_index(on_disk: Dictionary[String, int], emptied: int) -> void:
 	)
 
 
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func flush_index() -> void:
 	packs.save()
 	if not _index_dirty:
@@ -714,7 +708,6 @@ func object_count() -> int:
 	return _index.size()
 
 
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func referenced_bytes() -> int:
 	var n := 0
 	for h in _index:
@@ -732,7 +725,6 @@ func describe_lines() -> PackedStringArray:
 
 
 ## Notes a pack as held (and just used). Called by [GSCloudClient] once its objects are in.
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func record_pack(manifest: GSCloudManifest, scopes: PackedStringArray = PackedStringArray(), keep: bool = true) -> void:
 	packs.record(manifest, int(Time.get_unix_time_from_system()), scopes, keep)
 	flush_index()

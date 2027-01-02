@@ -511,7 +511,6 @@ static func engine_stamp() -> String:
 ## Replaces each `x.gd` that has `x.gdc` in [member script_tokens_dir] by the token file and
 ## a staged `x.gd.remap`. The text path goes into [param dropped] so scenes naming it are still
 ## rebased onto the mount. Returns the remaining relative paths.
-# hot-script: rules publish tool, run by hand. Per-tick work here: WRITE IT IN RUST.
 func _swap_in_script_tokens(
 	out_dir: String, relatives: PackedStringArray, extra: Dictionary, dropped: Dictionary
 ) -> GSResult:
@@ -547,7 +546,6 @@ func _swap_in_script_tokens(
 ## client-only lightmap): Godot loads `ext_resource` entries unconditionally, so it would fail after a clean mount.
 ## Scripts are not scanned; a path in code is loaded when the code decides to, and gating that is the game's job.
 ## An imported asset's side is its marker's.
-# hot-script: rules publish tool, run by hand. Per-tick work here: WRITE IT IN RUST.
 func _check_side_references(
 	relatives: PackedStringArray,
 	extra: Dictionary,
@@ -701,7 +699,6 @@ static func is_ignored_dir_path(rel: String, patterns: PackedStringArray) -> boo
 ## Resolved from the markers, not by listing `.godot/imported/`, because that directory holds an output
 ## for every asset ever imported. [method GSPaths.list_files_recursive] skips hidden entries, so `_collect`
 ## never finds `.godot`, and a pack from a project root would otherwise carry markers without their `.ctex`.
-# hot-script: rules publish tool, run by hand. Per-tick work here: WRITE IT IN RUST.
 func _imported_outputs_for(
 	source_dir: String, relatives: PackedStringArray
 ) -> Dictionary:

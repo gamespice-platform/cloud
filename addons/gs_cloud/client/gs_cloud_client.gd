@@ -303,7 +303,6 @@ func set_netchan_delegate(delegate: Object) -> void:
 
 ## The whole flow for one content set: fetch, verify, download, mount. Idempotent.
 ## Returns the entry scene path when the manifest declares one, otherwise the mount prefix.
-# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func acquire(
 	manifest_url: String,
 	groups: PackedStringArray = PackedStringArray()
@@ -367,7 +366,6 @@ func _await_inflight(key: String) -> GSResult:
 
 
 ## [method acquire] for a manifest already in hand; GameSpice Server pushes manifests down the game connection.
-# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func acquire_manifest(
 	manifest: GSCloudManifest,
 	groups: PackedStringArray = PackedStringArray(),
@@ -412,7 +410,6 @@ func acquire_manifest(
 	return outcome
 
 
-# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func _acquire_inner(
 	manifest: GSCloudManifest,
 	groups: PackedStringArray,
@@ -646,7 +643,6 @@ func _preflight_requirements(manifest: GSCloudManifest, key: String) -> GSResult
 ## Puts every object [param manifest] names into the store, and mounts nothing.
 ##
 ## An addon pack lands at res://addons/<addon>/ in an overlay, not at its own mount. The manifest must already be verified; no requirements check, since an addon pack is the build.
-# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func download_manifest(
 	manifest: GSCloudManifest,
 	groups: PackedStringArray = PackedStringArray()
@@ -675,7 +671,6 @@ func _apply_side(manifest: GSCloudManifest) -> void:
 
 ## The download half of an acquisition, shared by [method acquire_manifest] and
 ## [method download_manifest].
-# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func _download(
 	manifest: GSCloudManifest,
 	groups: PackedStringArray,
@@ -758,7 +753,6 @@ func check_requirements(manifest: GSCloudManifest, lenient_newer: bool = false) 
 ## [method acquire] for content addressed by id and version rather than by URL: the interface GSMapLoader and the rest of the family duck-type against.
 ##
 ## Idempotent. [param manifest_url] overrides [member manifest_url_template]; empty resolves against [member local_search_dirs] then [member http_base_urls], disk before network.
-# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func ensure(
 	content_id: StringName,
 	version: String = "",
@@ -863,7 +857,6 @@ func ensure_locked(lock_path: String, opts: Dictionary = {}) -> GSResult:
 ## [method ensure] for a mount that knows its session and source; the one call the Workshop mounts through.
 ##
 ## [param session] is a [constant GSContentIndex] session tag, [param source] `&"subscription"`, `&"server"` or `&"game"`. [param options]: `uid_policy: "add_only"` leaves UIDs the process knows alone, `allow_root: false` refuses an addon overlay at the root, `manifest_url` as for [method ensure]. A subscription is mounted for an online session only with `data_only`, which the caller sets after checking the signed manifest runs no code and adds no addon.
-# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func ensure_for_session(
 	content_id: StringName,
 	version: String,
@@ -897,7 +890,6 @@ func ensure_for_session(
 ## The verified manifest for [param content_id] at [param version], fetched like [method ensure], nothing mounted.
 ## Candidates are asked in order ([member local_search_dirs], then [member http_base_urls]); the first
 ## that verifies and agrees about its own id and version wins. Empty version is `0.0.0`.
-# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func resolve_manifest(
 	content_id: StringName,
 	version: String = "",
@@ -963,7 +955,6 @@ func verify_manifest(manifest: GSCloudManifest) -> GSResult:
 
 ## What acquiring this manifest would cost, without doing it (cache lookups only).
 ## For a "this map needs 240 MB, continue?" prompt on mobile and metered connections.
-# hot-script: rules runs while content is resolved, downloaded, verified or mounted. Per-tick work here: WRITE IT IN RUST.
 func plan_for(
 	manifest: GSCloudManifest,
 	groups: PackedStringArray = PackedStringArray()

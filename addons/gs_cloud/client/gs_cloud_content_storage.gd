@@ -64,7 +64,6 @@ func set_context(game_slug: String, server_id: String = "", server_addr: String 
 
 
 ## A settings slug from free text: lowercase, anything but a-z, 0-9 and "-" turned into "-". "" stays "".
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func slug_of(text: String) -> String:
 	var out := ""
 	for c in text.to_lower():

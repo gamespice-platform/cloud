@@ -479,7 +479,6 @@ func side_counts() -> Dictionary:
 
 ## Unique content hashes. Shorter than [member files] when a file appears twice
 ## under different paths, which deduplication makes free.
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func unique_hashes() -> PackedStringArray:
 	var seen := {}
 	for f in files:
